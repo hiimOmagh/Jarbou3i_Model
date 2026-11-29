@@ -12,6 +12,7 @@ const BUDGETS = { shellMs: 3000, fontMs: 3000, longTaskMs: 200, heapMiB: 64, imp
 const REPEATS = 5;
 const MAX_CASE_BYTES = 1024 * 1024;
 const HARD_CAP_MS = 15000;
+const withCap = (promise, label) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} exceeded hard cap ${HARD_CAP_MS}ms`)), HARD_CAP_MS).unref())]);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 if (!isMainThread) {
@@ -46,7 +47,7 @@ if (!isMainThread) {
   let server, browser;
   try {
     console.log(`Environment: node=${process.version} OS=${os.type()} ${os.release()} ${os.arch()} CPU=${os.cpus()[0]?.model}`);
-    console.log(`Method: ${REPEATS} trials; nearest-rank p95; budgets=${JSON.stringify(BUDGETS)} hardCapMs=${HARD_CAP_MS}`);
+    console.log(`Method: ${REPEATS} trials; nearest-rank p95 (equals the maximum while trials < 20); budgets=${JSON.stringify(BUDGETS)} hardCapMs=${HARD_CAP_MS}`);
     if (process.argv.includes('--startup')) {
       const { chromium } = await import('@playwright/test');
       const probe = net.createServer();
@@ -62,11 +63,11 @@ if (!isMainThread) {
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       if (!ready) throw new Error('Static server did not start');
-      browser = await chromium.launch();
+      browser = await chromium.launch({ timeout: HARD_CAP_MS });
       console.log(`Browser: Chromium ${browser.version()}`);
-      console.log('Startup: fresh contexts, Arabic default; shell=visible enabled language control + two animation frames; fonts=Arabic Readex Pro load from navigation; heap=CDP JSHeapUsedSize after fonts; long tasks through font readiness.');
+      console.log('Startup: fresh contexts, Arabic default; shell=visible enabled language control + two animation frames; fonts=Arabic Readex Pro load from navigation; heap=CDP Runtime.getHeapUsage (main page isolate only) after fonts; one discarded warm-up run first; long tasks through font readiness.');
       const rows = [];
-      for (let i = 0; i < REPEATS; i++) {
+      for (let i = -1; i < REPEATS; i++) { // i = -1 is a discarded warm-up run (cold browser start)
         const context = await browser.newContext({ locale: "ar" });
         try {
           const page = await context.newPage();
@@ -79,14 +80,14 @@ if (!isMainThread) {
           await page.locator('#langAr').waitFor({ state: 'visible' });
           await page.waitForFunction(() => !document.querySelector('#langAr').disabled);
           const shellMs = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))));
-          const data = await page.evaluate(async () => {
+          const data = await withCap(page.evaluate(async () => {
             await document.fonts.load('16px "Readex Pro"', 'العربية');
             await document.fonts.ready;
             return { fontMs: performance.now(), longTaskMs: window.__tasks.reduce((a, b) => a + b, 0), tasks: window.__tasks.length };
-          });
+          }), 'font readiness');
           const session = await context.newCDPSession(page);
           const heap = await session.send('Runtime.getHeapUsage');
-          rows.push({ shellMs, ...data, heapMiB: heap.usedSize / 1024 / 1024 });
+          if (i >= 0) rows.push({ shellMs, ...data, heapMiB: heap.usedSize / 1024 / 1024 });
         } finally { await context.close(); }
       }
       for (const key of ['shellMs', 'fontMs', 'longTaskMs', 'heapMiB']) report(key, rows.map(r => r[key]), BUDGETS[key]);
@@ -104,7 +105,7 @@ if (!isMainThread) {
         'huge string': JSON.stringify({ subject: 'x'.repeat(MAX_CASE_BYTES) }),
         malformed: '{"subject":' + '['.repeat(20000) + '!',
       };
-      console.log(`Imports: actual app extraction API in isolated workers; excludes worker boot/input transfer; canonical fixture padded to ${MAX_CASE_BYTES} bytes; handled includes parsed noncanonical inputs (schema validation is outside this measurement).`);
+      console.log(`Imports: NOTE the app has no size or nesting limit, so oversized and deep cases only time the parser and are not proof of bounded input; actual app extraction API in isolated workers; excludes worker boot/input transfer; canonical fixture padded to ${MAX_CASE_BYTES} bytes; handled includes parsed noncanonical inputs (schema validation is outside this measurement).`);
       for (const [name, input] of Object.entries(cases)) {
         const rows = [];
         for (let i = 0; i < REPEATS; i++) rows.push(await trial(input));
