@@ -1,4 +1,5 @@
-import { mkdirSync, rmdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { verifyPolicy } from './verify-policy.mjs';
@@ -15,29 +16,56 @@ export function authorize(adapter, pr, now = Date.now()) {
   if (!policy.requiredChecks.every(name => pr.checks.some(c => c.name === name && c.conclusion === 'success' && c.headSha === pr.headSha && c.baseSha === pr.baseSha))) throw new Error('REFUSED: strict checks missing/stale');
   if (pr.base === 'main') {
     const reviews = pr.reviews.filter(r => r.author === policy.owner);
-    const review = reviews.at(-1);
+    if (reviews.some(r => !Number.isFinite(Date.parse(r.submittedAt)))) throw new Error('REFUSED: invalid owner approval timestamp');
+    const review = reviews.sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)).at(-1);
     const age = now - Date.parse(review?.submittedAt);
     if (review?.state !== 'APPROVED' || review.version !== adapter.version || review.headSha !== pr.headSha || review.baseSha !== pr.baseSha || !Number.isFinite(age) || age < 0 || age > 7 * 864e5) throw new Error('REFUSED: dated owner approval denied/stale');
   }
 }
 
+function acquireLock(lock) {
+  try { mkdirSync(lock); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    let previous;
+    try { previous = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')); } catch { /* incomplete acquisition: use directory age */ }
+    let dead = false;
+    if (Number.isInteger(previous?.pid) && previous.pid > 0) {
+      try { process.kill(previous.pid, 0); } catch (error) { dead = error.code === 'ESRCH'; }
+    }
+    const timestamp = Number.isFinite(previous?.timestamp) ? previous.timestamp : statSync(lock).mtimeMs;
+    const expired = Date.now() - timestamp > 10 * 60 * 1000;
+    if (!dead && !expired) throw new Error('REFUSED: release lock held');
+    rmSync(lock, { recursive: true });
+    mkdirSync(lock);
+  }
+  const owner = JSON.stringify({ pid: process.pid, timestamp: Date.now(), token: randomUUID() });
+  writeFileSync(join(lock, 'owner.json'), owner);
+  return owner;
+}
+
 // checkpoint is an observation/fault seam for offline crash/race tests only.
 export function runRelease(adapter, version, { checkpoint = () => {} } = {}) {
   if (!(adapter instanceof Sandbox)) throw new Error('REFUSED: only offline sandbox transport is built');
-  if (!/^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?$/.test(version)) throw new Error('REFUSED: invalid version');
+  if (!/^\d+\.\d+\.\d+(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?$/.test(version)) throw new Error('REFUSED: invalid version');
   const lock = join(adapter.repo, '.git', 'release-runner.lock');
-  mkdirSync(lock); // concurrent invocations fail closed
+  const owner = acquireLock(lock);
   adapter.version = version;
   try {
     verifyPolicy(adapter.state.policy);
-    const pr = adapter.state.prs.find(p => p.head === `release/${version}`) ?? cut(adapter, version);
+    let pr = adapter.state.prs.find(p => p.head === `release/${version}`) ?? cut(adapter, version);
     if (pr.base !== 'main' || pr.head !== `release/${version}` || adapter.ref(pr.head) !== pr.headSha) throw new Error('REFUSED: changed base/head');
     if (pr.state === 'CLOSED') throw new Error('REFUSED: release PR closed without merging');
     if (pr.state === 'OPEN') {
       authorize(adapter, pr);
       checkpoint('authorized');
-      if (pr.base !== 'main') throw new Error('REFUSED: changed base');
-      authorize(adapter, pr); // re-read policy, head, base, reviews and checks before merge
+      const number = pr.number;
+      adapter.reload();
+      pr = adapter.state.prs.find(p => p.number === number);
+      if (pr?.base !== 'main' || pr.head !== `release/${version}`) throw new Error('REFUSED: changed base/head');
+      if (pr.state !== 'OPEN') throw new Error('REFUSED: release PR state changed');
+      // Validate freshly loaded reviews, checks and policy, plus current Git refs.
+      authorize(adapter, pr);
       adapter.merge(pr);
       checkpoint('merged');
     } else adapter.recover(pr, p => authorize(adapter, p));
@@ -49,7 +77,12 @@ export function runRelease(adapter, version, { checkpoint = () => {} } = {}) {
     backMerge(adapter, version, pr.mergeSha, p => { if (p.state === 'OPEN') authorize(adapter, p); });
     checkpoint('back-merged');
     return { tag: `v${version}`, sha: pr.mergeSha };
-  } finally { rmdirSync(lock); }
+  } finally {
+    // A stale holder must never remove a replacement process's lock.
+    try {
+      if (readFileSync(join(lock, 'owner.json'), 'utf8') === owner) rmSync(lock, { recursive: true });
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

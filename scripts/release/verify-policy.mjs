@@ -26,10 +26,11 @@ export function verifyPolicy(fixture) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.length !== 4 || process.argv[2] !== '--fixture') {
+    const defaultFixture = process.argv.length === 2;
+    if (!defaultFixture && (process.argv.length !== 4 || process.argv[2] !== '--fixture')) {
       throw new Error('usage: node scripts/release/verify-policy.mjs --fixture <policy.json> (offline evidence only)');
     }
-    verifyPolicy(JSON.parse(readFileSync(process.argv[3], 'utf8')));
+    verifyPolicy(JSON.parse(readFileSync(defaultFixture ? new URL('../../tests/fixtures/release-policy.json', import.meta.url) : process.argv[3], 'utf8')));
     console.log('PASS fixture policy: main + develop strict checks, owner approval, stale dismissal, resolved conversations, no bypass');
     console.log('OFFLINE ONLY: fixture validation does not attest or change live GitHub policy');
   } catch (error) { console.error(error.message); process.exitCode = 1; }

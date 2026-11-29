@@ -12,13 +12,17 @@ export class Sandbox {
     if (this.git('rev-parse', '--show-toplevel').replaceAll('\\', '/') !== this.repo.replaceAll('\\', '/')) throw new Error('REFUSED: sandbox root mismatch');
     if (this.git('remote')) throw new Error('REFUSED: sandbox must have no remotes');
     this.file = join(this.repo, '.git', 'release-sandbox.json');
+    this.reload();
+  }
+  reload() {
     this.state = JSON.parse(readFileSync(this.file, 'utf8'));
     if (this.state.kind !== 'release-runner-offline-sandbox-v1') throw new Error('REFUSED: sandbox marker missing');
   }
   git(...args) {
     return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], {
       cwd: this.repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key) || /^GIT_(AUTHOR|COMMITTER)_/i.test(key))),
+        GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
         GIT_AUTHOR_NAME: 'Sandbox fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
         GIT_COMMITTER_NAME: 'Sandbox fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' }
     }).trim();
@@ -51,6 +55,7 @@ export class Sandbox {
   merge(pr) {
     // CAS checks bind both refs immediately before mutation (no bypass).
     if (this.ref(pr.head) !== pr.headSha || this.ref(pr.base) !== pr.baseSha) throw new Error('REFUSED: changed base/head');
+    if (!this.ancestor(pr.baseSha, pr.headSha)) throw new Error('REFUSED: base must be ancestor of head');
     // Recover if the process stopped after update-ref, before saving PR state.
     const mergeSha = this.git('commit-tree', `${pr.headSha}^{tree}`, '-p', pr.baseSha, '-p', pr.headSha, '-m', `Release sandbox PR ${pr.number}`);
     pr.mergeSha = mergeSha;
@@ -61,6 +66,9 @@ export class Sandbox {
   }
   recover(pr, authorize) {
     if (pr.state !== 'MERGING') return;
+    const parents = this.git('show', '-s', '--format=%P', pr.mergeSha);
+    const tree = this.git('show', '-s', '--format=%T', pr.mergeSha);
+    if (parents !== `${pr.baseSha} ${pr.headSha}` || tree !== this.git('rev-parse', `${pr.headSha}^{tree}`)) throw new Error('REFUSED: merge commit provenance mismatch');
     const current = this.ref(pr.base);
     if (current === pr.baseSha) {
       authorize(pr);
