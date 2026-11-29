@@ -14,6 +14,43 @@ publication blocked until the evidence supports it.
 The interface is available in Arabic, English, and French, in light and dark
 themes, on desktop, tablet, and phone.
 
+## We have moved to a new address
+
+Your saved work stays in your browser, tied to the website address. It will not appear on the new address, so export it first.
+
+1. Open the old address: <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
+2. Open Local workspaces and choose "Export workspace bundle".
+3. Open the new address: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
+4. Open Local workspaces and choose "Import workspace bundle".
+
+Nothing is lost if you export before the old address stops working.
+
+<details dir="rtl" lang="ar"><summary>العربية</summary>
+
+**انتقلنا إلى عنوان جديد.** يبقى عملك المحفوظ في متصفحك ومرتبطًا بعنوان الموقع. لن يظهر على العنوان الجديد، لذلك صدّره أولًا.
+
+1. افتح العنوان القديم: <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
+2. افتح «مساحات العمل المحلية» واختر «تصدير حزمة مساحة العمل».
+3. افتح العنوان الجديد: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
+4. افتح «مساحات العمل المحلية» واختر «استيراد حزمة مساحة عمل».
+
+لن تفقد شيئًا إذا صدّرت قبل أن يتوقف العنوان القديم.
+
+</details>
+
+<details lang="fr"><summary>Français</summary>
+
+**Nous avons changé d’adresse.** Votre travail enregistré reste dans votre navigateur, lié à l’adresse du site. Il n’apparaîtra pas sur la nouvelle adresse : exportez-le d’abord.
+
+1. Ouvrez l’ancienne adresse : <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
+2. Ouvrez « Espaces de travail locaux » et choisissez « Exporter le paquet de l’espace ».
+3. Ouvrez la nouvelle adresse : <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
+4. Ouvrez « Espaces de travail locaux » et choisissez « Importer un paquet d’espace ».
+
+Rien n’est perdu si vous exportez avant que l’ancienne adresse cesse de fonctionner.
+
+</details>
+
 ## What it does
 
 - **Prompt and import.** Builds a lens-specific prompt for any assistant, with an
