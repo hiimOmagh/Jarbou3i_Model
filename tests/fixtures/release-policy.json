@@ -1,0 +1,31 @@
+{
+  "policy": {
+    "main": "main",
+    "integration": "develop",
+    "owner": "fixture-owner",
+    "requiredChecks": ["No-browser gates", "Browser gates"]
+  },
+  "observed": {
+    "main": {
+      "enforced": true,
+      "strict": true,
+      "requiredChecks": ["No-browser gates", "Browser gates"],
+      "approvals": 1,
+      "requiredOwner": "fixture-owner",
+      "dismissStaleApprovals": true,
+      "resolvedConversations": true,
+      "enforceAdmins": true,
+      "bypassActors": []
+    },
+    "develop": {
+      "enforced": true,
+      "strict": true,
+      "requiredChecks": ["No-browser gates", "Browser gates"],
+      "approvals": 0,
+      "dismissStaleApprovals": true,
+      "resolvedConversations": true,
+      "enforceAdmins": true,
+      "bypassActors": []
+    }
+  }
+}
