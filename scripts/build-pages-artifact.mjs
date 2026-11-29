@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const root = process.cwd();
+let releaseSha = (process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA || "").trim();
+if (!releaseSha) releaseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+releaseSha = releaseSha.toLowerCase();
+if (!/^[a-f0-9]{40}$/.test(releaseSha)) throw new Error("Release SHA must contain exactly 40 hex characters");
 const output = path.join(root, "build", "pages");
 const files = [
   "index.html",
@@ -35,6 +40,11 @@ for (const directory of directories) {
   }
   fs.cpSync(source, path.join(output, directory), { recursive: true });
 }
+
+// Append only to the curated artifact; the tracked policy remains byte-for-byte unchanged.
+const artifactHeaders = path.join(output, "_headers");
+const policy = fs.readFileSync(artifactHeaders, "utf8");
+fs.appendFileSync(artifactHeaders, `${policy.endsWith("\n") ? "" : "\n"}  X-Release-SHA: ${releaseSha}\n`);
 
 const forbidden = [".git", ".github", "docs", "node_modules", "tests"];
 for (const name of forbidden) {
