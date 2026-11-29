@@ -1,5 +1,5 @@
 /* Generated from schema/strategic-analysis.schema.json. Do not edit by hand. */
-(function attachStrategicSchemaValidators(root) {
+export const strategicSchemaValidators = (function attachStrategicSchemaValidators(root) {
   "use strict";
   const module = { exports: {} };
   const exports = module.exports;
@@ -3165,5 +3165,5 @@ return errors === 0;
 }
 validate20.evaluated = {"props":{"schema_version":true,"analysis_id":true,"generated_at":true,"language":true,"model_mode":true,"analysis_lens":true,"subject":true,"interests":true,"actors":true,"tools":true,"narrative":true,"results":true,"feedback":true,"contradictions":true,"scenarios":true,"evidence":true,"assumptions":true,"links":true,"quality_gate":true},"dynamicProps":false,"dynamicItems":false};
 
-  root.Jarbou3iStrategicSchemaValidators = Object.freeze(module.exports);
+  return root.Jarbou3iStrategicSchemaValidators = Object.freeze(module.exports);
 })(typeof window !== "undefined" ? window : globalThis);

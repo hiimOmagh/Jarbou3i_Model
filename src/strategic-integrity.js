@@ -1,4 +1,5 @@
 /* Canonical Strategic v1.1 schema and semantic integrity gate. */
+import { strategicSchemaValidators } from "./strategic-schema-validator.js";
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const clean = (value) => String(value ?? "").trim();
@@ -84,7 +85,7 @@ function semanticValidate(analysis) {
 }
 
 export function validateStrategicAnalysis(raw) {
-  const validator = globalThis.Jarbou3iStrategicSchemaValidators?.canonical;
+  const validator = strategicSchemaValidators.canonical;
   if (typeof validator !== "function") {
     return {
       ok: false,
@@ -204,7 +205,7 @@ function draftSchemaIssues(validator, value) {
 // saved as a draft while its only problems are completion gaps.
 export function validateStrategicDraft(raw) {
   const result = validateStrategicAnalysis(raw);
-  const validator = globalThis.Jarbou3iStrategicSchemaValidators?.canonical;
+  const validator = strategicSchemaValidators.canonical;
   if (result.ok || typeof validator !== "function") return result;
   const { schemaErrors, blocking } = draftSchemaIssues(validator, raw);
   if (blocking.length) return { ...result, errors: blocking };
@@ -221,7 +222,7 @@ export function salvageStrategicAnalysis(raw) {
     value.schema_version = "1.1.0";
     repairs.push({ code: "SCHEMA_VERSION_NORMALIZED", path: "/schema_version", value: version, count: 1 });
   }
-  const validator = globalThis.Jarbou3iStrategicSchemaValidators?.canonical;
+  const validator = strategicSchemaValidators.canonical;
   globalThis.Jarbou3iContractRepair?.salvageSchemaErrors(value, validator, repairs, quarantine);
   // A quarantined section keeps its empty shape, as normalization defaults it.
   for (const key of SECTIONS) {
