@@ -1,8 +1,8 @@
 # ADR-0009 — Share Canonical JSON Through a Leaf Module (`src/core/canonical-json.js`)
 
 - **Status:** Accepted
-- **Date:** 2026-11-29 (retrospective record; not the original decision date)
-- **Decision owners:** Existing implementation; individual ownership is not established by this record
+- **Date:** 2026-11-29 (retrospective record). Original decision: 2026-11-16 (`87886cc`)
+- **Decision owners:** Product owner (retrospective)
 - **Related work:** `src/core/canonical-json.js`, `src/core/workspace-contract.js`, `src/core/review-ledger.js`. Git history: `87886cc`.
 
 ## Context

@@ -1,9 +1,10 @@
-# ADR-0008 — Preserve Canonical JSON in Reports (`src/biopolitical-report.js`)
+# ADR-0008 — Embed the Normalized Analysis JSON in Reports (`src/biopolitical-report.js`)
 
 - **Status:** Accepted
 - **Date:** 2026-11-29 (retrospective record; not the original decision date)
-- **Decision owners:** Existing implementation; individual ownership is not established by this record
-- **Related work:** `README.md`, `docs/export-contract.md`, `src/biopolitical-report.js`, `src/app.js`.
+- **Decision owners:** Product owner (retrospective)
+- **Note:** the payload is `JSON.stringify` of the normalized analysis (no key sorting); this is not ADR-0009's `canonicalStringify`.
+- **Related work:** introducing commit not traced; `README.md`, `docs/export-contract.md`, `src/biopolitical-report.js`, `src/app.js`.
 
 ## Context
 

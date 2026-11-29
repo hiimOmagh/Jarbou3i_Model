@@ -1,8 +1,8 @@
 # ADR-0007 — Compile AI Interchange Locally (`src/ai-interchange.js`)
 
 - **Status:** Accepted
-- **Date:** 2026-11-29 (retrospective record; not the original decision date)
-- **Decision owners:** Existing implementation; individual ownership is not established by this record
+- **Date:** 2026-11-29 (retrospective record). Original decision: 2026-07-28 (`13e065e`)
+- **Decision owners:** Product owner (retrospective)
 - **Related work:** `README.md`, `docs/ai-interchange-contract-v1.md`, `src/ai-interchange.js`. Git history: `13e065e` introduced the AI interchange contract and recoverable draft compiler.
 
 ## Context
