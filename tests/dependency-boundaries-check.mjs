@@ -301,7 +301,6 @@ const baseline = {
     "src/report-theme.js: root.Jarbou3iReportTheme",
     "src/report-theme.js: window",
     "src/strategic-integrity.js: globalThis.Jarbou3iContractRepair",
-    "src/strategic-integrity.js: globalThis.Jarbou3iStrategicSchemaValidators",
     "src/strategic-schema-validator.js: globalThis",
     "src/strategic-schema-validator.js: root.Jarbou3iStrategicSchemaValidators",
     "src/strategic-schema-validator.js: window",

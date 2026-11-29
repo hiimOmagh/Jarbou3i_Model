@@ -47,7 +47,7 @@
     "test:source-prompt-budget": "node tests/source-prompt-budget-check.mjs",
     "test:promotion": "node tests/promotion-check.mjs",
     "test:source-relations": "node tests/source-relations-check.mjs",
-    "test:strategic:integrity": "node tests/strategic-integrity-check.mjs",
+    "test:strategic:integrity": "node tests/strategic-integrity-check.mjs && node tests/validator-loading-check.mjs",
     "test:strategic:samples": "node tests/runtime-sample-contract-check.mjs",
     "test:review-ledger": "node tests/review-ledger-check.mjs",
     "test:resolution": "node tests/resolution-transaction-check.mjs",
