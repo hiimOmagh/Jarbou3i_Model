@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### What you will notice
+
+- The README now tells users of the old GitHub Pages address how to export their workspace bundle and import it on https://jarbou3i-model.pages.dev/ (English, Arabic, French). Saved work is tied to the website address and does not move by itself.
 
 ## v2.1.0-alpha.58
 
