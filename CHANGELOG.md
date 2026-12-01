@@ -14,7 +14,7 @@ Changes since v2.1.0-alpha.57.
 
 - The built-in Biopolitical sample now says in the app and in its export that it is an illustrative example with no evidence behind it (English, Arabic, French).
 - Check results now say that the app's checks passed and editorial approval is still pending, instead of "Publish-ready". The welcome line no longer promises a publication verdict.
-- Exported reports show each authored relationship with its endpoints, relation and confidence. The Strategic export carries a JSON disclosure of those relationships. The Biopolitical report names this group "explicit relationships" instead of "causal connections".
+- Exported reports show each authored relationship with its endpoints and relation. The Strategic report shows strength when present and includes a JSON disclosure of the full analysis. The Biopolitical report names this group "explicit relationships" instead of "causal connections" and shows confidence and mechanism when present.
 - The Biopolitical timeline keeps the original evidence index in its source path.
 - French analysis prompts use "vous" throughout.
 - Printing hides the app header and workspace bar, and the duplicate "Workspace navigation" landmark is gone.
