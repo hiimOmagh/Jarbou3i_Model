@@ -3,9 +3,9 @@
    storage: the page decides what to offer and saves through the resolution
    dialog, as a revision restore does. */
 
-import { DOSSIER_POINTER_ID_LIMIT } from "./research-dossier.js";
+import { DOSSIER_POINTER_ID_LIMIT, addPromotion, addPromotionPointers, verifyDossier } from "./research-dossier.js";
 import { createResolutionProposal } from "./resolution-transaction.js";
-import { sha256, verifyWorkspace, WorkspaceContractError } from "./workspace-contract.js";
+import { canonicalStringify, sha256, verifyWorkspace, WorkspaceContractError } from "./workspace-contract.js";
 
 // The choices the form offers; `disputed` is the editor's, not the form's.
 export const PROMOTION_VERIFICATION_CHOICES = Object.freeze(["unverified", "partially_verified", "verified"]);
@@ -223,6 +223,7 @@ export async function preparePromotion(workspace, payload, {
   clock,
   idFactory = defaultId,
   cryptoImpl,
+  promotion,
 } = {}) {
   const verified = await verifyWorkspace(workspace, { cryptoImpl });
   if (verified.working_draft.dirty) {
@@ -238,12 +239,112 @@ export async function preparePromotion(workspace, payload, {
     canonical_payload: clone(payload),
     dirty: true,
   };
-  const proposal = await createResolutionProposal(preparedWorkspace, {
+  let proposal = await createResolutionProposal(preparedWorkspace, {
     validate,
     deriveDiagnostics,
     clock: () => occurredAt,
     idFactory,
     cryptoImpl,
   });
+  if (promotion) {
+    // The receipt is saved in the SAME workspace write as the approved
+    // revision. Its context and proposal checksum are bound by the resolution ledger.
+    // No attribution is reconstructed from claim/source similarity on reload.
+    const { proposal_checksum, ...body } = proposal;
+    const { basis, dossier_id, excerpt_id, source_id, evidence_id, kind } = promotion;
+    const context = { dossier_id, excerpt_id, source_id, evidence_id, kind, basis_checksum: await sha256(basis, cryptoImpl) };
+    const proposed = { ...body, promotion: context };
+    proposal = Object.freeze({ ...proposed, proposal_checksum: await sha256(proposed, cryptoImpl) });
+    const receipt = { workspace_id: proposal.workspace_id, proposal_id: proposal.proposal_id, proposal_checksum: proposal.proposal_checksum,
+      base_revision_id: proposal.base_revision_id, draft_checksum: proposal.draft_checksum, promotion: context };
+    preparedWorkspace.metadata.promotion_receipts = [...(preparedWorkspace.metadata.promotion_receipts || []), { ...receipt, integrity_checksum: await sha256(receipt, cryptoImpl) }];
+  }
   return Object.freeze({ workspace: preparedWorkspace, proposal });
+}
+
+/** Rebuild only the case's missing pointers. The caller saves the returned
+ * dossier with optimistic concurrency, recomputing on a conflict. Receipts
+ * are retained, so a second reload is a no-op even after interrupted saving.
+ * Checksums establish consistency, not authorship of imported local data. */
+export async function reconcilePromotionPointers(workspace, dossier, { cryptoImpl, clock } = {}) {
+  const repairs = [];
+  const repair = (receipt, code) => repairs.push({ excerpt_id: receipt?.promotion?.excerpt_id || "", evidence_id: receipt?.promotion?.evidence_id || "", code });
+  let current = dossier;
+  let reconciled = 0;
+  const result = () => ({ dossier: current, repairs, reconciled });
+  const receipts = workspace?.metadata?.promotion_receipts;
+  if (receipts === undefined) return result();
+  try {
+    await verifyWorkspace(workspace, { cryptoImpl }); // proof: workspace integrity
+    await verifyDossier(dossier, { cryptoImpl }); // proof: dossier integrity
+    if (!Array.isArray(receipts)) throw new Error("Invalid receipts");
+  } catch {
+    repair(null, "PROMOTION_PROOF_INVALID");
+    return result();
+  }
+  const candidates = [];
+  const accepted = [];
+  const seen = new Set();
+  for (const receipt of receipts) {
+    try {
+      const context = receipt?.promotion;
+      if (context && context.dossier_id !== dossier.dossier_id) continue; // proof: case isolation
+      const { integrity_checksum, ...body } = receipt;
+      const { proposal_checksum } = receipt;
+      if (await sha256(body, cryptoImpl) !== integrity_checksum) throw new Error("Receipt integrity"); // proof: receipt integrity
+      const records = workspace.resolution_ledger.records.filter(record => record.proposal_id === receipt.proposal_id && record.proposal_checksum === proposal_checksum);
+      if (records.length !== 1) throw new Error("No unique committed resolution"); // proof: committed binding
+      const record = records[0];
+      if (canonicalStringify(record.promotion) !== canonicalStringify(context)) throw new Error("Receipt context binding");
+      const revision = workspace.revisions.find(entry => entry.revision_id === record.committed_revision_id);
+      const base = workspace.revisions.find(entry => entry.revision_id === record.base_revision_id);
+      if (receipt.workspace_id !== workspace.workspace_id || record.base_revision_id !== receipt.base_revision_id
+          || record.committed_payload_checksum !== receipt.draft_checksum || revision.kind !== "committed_resolution") throw new Error("Receipt anchors"); // proof: revision anchors
+      if (!dossier.analyses.some(link => link.workspace_id === workspace.workspace_id && workspace.revisions.some(entry => entry.revision_id === link.revision_id && entry.payload_checksum === link.payload_checksum))) throw new Error("Case is not linked"); // proof: case linkage
+      const excerpt = dossier.excerpts?.find(entry => entry.excerpt_id === context.excerpt_id);
+      if (!excerpt) continue; // intentional deletion retires this receipt
+      const source = dossier.sources.find(source => source.source_id === context.source_id);
+      if (!source) fail("PROMOTION_SOURCE_MISSING", "The receipt names a missing source."); // proof: source exists
+      if (excerpt.source_id !== context.source_id) throw new Error("Excerpt/source missing"); // proof: excerpt identity
+      if (!/^[a-f0-9]{64}$/.test(context.basis_checksum || "")) throw new Error("Invalid basis"); // proof: original basis
+      const basis = { text: excerpt.text, locator: excerpt.locator, source: { title: source.title, url: source.url, source_date: source.source_date } };
+      const changedSince = await sha256(basis, cryptoImpl) !== context.basis_checksum;
+      const items = revision.canonical_payload.evidence?.items || [];
+      const matches = items.filter(item => item.id === context.evidence_id);
+      const old = (base.canonical_payload.evidence?.items || []).filter(item => item.id === context.evidence_id);
+      const withoutTarget = payload => { const copy = clone(payload); copy.evidence ||= { items: [] }; copy.evidence.items = (copy.evidence.items || []).filter(item => item.id !== context.evidence_id); return canonicalStringify(copy); };
+      if (matches.length !== 1 || !(context.kind === "new" ? old.length === 0 : context.kind === "fill" && old.length === 1)
+          || withoutTarget(base.canonical_payload) !== withoutTarget(revision.canonical_payload)) throw new Error("Evidence change not isolated"); // proof: evidence delta
+      const pointer = { workspace_id: workspace.workspace_id, revision_id: revision.revision_id, evidence_id: context.evidence_id, kind: context.kind };
+      if (seen.has(proposal_checksum)) continue; // exact duplicate receipt
+      seen.add(proposal_checksum);
+      candidates.push({ receipt, context, pointer, basis, changedSince, sequence: record.sequence, occurredAt: record.occurred_at });
+    } catch (error) {
+      repair(receipt, error.code || "PROMOTION_PROOF_INVALID");
+    }
+  }
+  for (const candidate of candidates) {
+    const { receipt, context, pointer, occurredAt, basis, changedSince } = candidate;
+    const sameTarget = other => other.context.excerpt_id === context.excerpt_id && other.pointer.evidence_id === pointer.evidence_id;
+    const latest = candidates.filter(sameTarget).reduce((a, b) => a.sequence > b.sequence ? a : b);
+    const existing = current.excerpts.find(entry => entry.excerpt_id === context.excerpt_id).promotions?.find(entry => entry.workspace_id === pointer.workspace_id && entry.evidence_id === pointer.evidence_id);
+    if (existing?.revision_id === latest.pointer.revision_id && existing.kind === latest.pointer.kind) continue;
+    if (candidates.filter(sameTarget).length !== 1) { // proof: ambiguous commits
+      repair(receipt, "PROMOTION_COMMIT_AMBIGUOUS");
+      continue;
+    }
+    if (existing) { // proof: preserve existing pointers and idempotence
+      if (existing.revision_id !== pointer.revision_id || existing.kind !== pointer.kind) repair(receipt, "PROMOTION_POINTER_CONFLICT");
+      continue;
+    }
+    try {
+      current = await addPromotion(current, context.excerpt_id, pointer, basis, { cryptoImpl, clock, promotedAt: occurredAt, changedSince });
+      accepted.push({ excerptId: context.excerpt_id, pointer, basis, occurredAt, changedSince });
+      reconciled += 1;
+    } catch (error) {
+      repair(receipt, error.code || "PROMOTION_POINTER_FAILED");
+    }
+  }
+  if (accepted.length > 1) current = await addPromotionPointers(dossier, accepted, { cryptoImpl, clock });
+  return result();
 }
