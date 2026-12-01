@@ -279,6 +279,7 @@ export async function commitResolution(workspace, proposal, {
     repository_revision_before: next.repository_revision,
     proposal_id: proposal.proposal_id,
     proposal_checksum: proposal.proposal_checksum,
+    ...(proposal.promotion ? { promotion: clone(proposal.promotion) } : {}),
     base_revision_id: head.revision_id,
     committed_revision_id: revisionId,
     committed_payload_checksum: payloadChecksum,

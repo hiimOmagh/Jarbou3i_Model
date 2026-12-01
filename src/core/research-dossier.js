@@ -235,19 +235,25 @@ function promotionsOf(entries) {
   return result;
 }
 const markPromotions = (excerpt) => excerpt.promotions ? { ...excerpt, promotions: excerpt.promotions.map((p) => ({ ...p, changed_since: true })) } : excerpt;
+function promotionMaterial({ sources, excerpts }, excerptId, pointerFields, basis, now, changedSince = false) {
+  const before = excerpts.find((item) => item.excerpt_id === excerptId);
+  if (!before) fail("EXCERPT_GONE", "The excerpt was removed.");
+  const source = sources.find((item) => item.source_id === before.source_id);
+  const changed_since = changedSince || before.text !== basis?.text || before.locator !== basis?.locator || ["title", "url", "source_date"].some((key) => source[key] !== basis?.source?.[key]);
+  const pointer = promotionOf({ ...pointerFields, promoted_at: now, changed_since });
+  const entries = before.promotions || [];
+  const found = entries.findIndex((p) => p.workspace_id === pointer.workspace_id && p.evidence_id === pointer.evidence_id);
+  if (found < 0 && entries.length >= DOSSIER_PROMOTION_LIMIT) fail("PROMOTION_LIST_FULL", `This excerpt already became evidence ${DOSSIER_PROMOTION_LIMIT} times.`);
+  const promotions = found < 0 ? [...entries, pointer] : entries.map((p, i) => i === found ? pointer : p);
+  return { sources, excerpts: excerpts.map((item) => item === before ? { ...before, promotions } : item) };
+}
 export function addPromotion(dossier, excerptId, pointerFields, basis, options) {
-  return changeMaterial(dossier, ({ sources, excerpts }, now) => {
-    const before = excerpts.find((item) => item.excerpt_id === excerptId);
-    if (!before) fail("EXCERPT_GONE", "The excerpt was removed.");
-    const source = sources.find((item) => item.source_id === before.source_id);
-    const changed_since = before.text !== basis?.text || before.locator !== basis?.locator || ["title", "url", "source_date"].some((key) => source[key] !== basis?.source?.[key]);
-    const pointer = promotionOf({ ...pointerFields, promoted_at: now, changed_since });
-    const entries = before.promotions || [];
-    const found = entries.findIndex((p) => p.workspace_id === pointer.workspace_id && p.evidence_id === pointer.evidence_id);
-    if (found < 0 && entries.length >= DOSSIER_PROMOTION_LIMIT) fail("PROMOTION_LIST_FULL", `This excerpt already became evidence ${DOSSIER_PROMOTION_LIMIT} times.`);
-    const promotions = found < 0 ? [...entries, pointer] : entries.map((p, i) => i === found ? pointer : p);
-    return { sources, excerpts: excerpts.map((item) => item === before ? { ...before, promotions } : item) };
-  }, options);
+  return changeMaterial(dossier, (material, now) => promotionMaterial(material, excerptId, pointerFields, basis, options?.promotedAt || now, options?.changedSince), options);
+}
+// One repository revision for a reconciliation batch, preserving the same
+// pointer limits and replacement rules as a normal second promotion write.
+export function addPromotionPointers(dossier, entries, options) {
+  return changeMaterial(dossier, (material) => entries.reduce((next, entry) => promotionMaterial(next, entry.excerptId, entry.pointer, entry.basis, entry.occurredAt, entry.changedSince), material), options);
 }
 function excerptOf(entry) {
   if (!isRecord(entry)) invalid("An excerpt must be an object.");

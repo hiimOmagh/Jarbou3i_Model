@@ -62,7 +62,7 @@ import {
 } from "./core/research-dossier.js";
 import { relateEvidence } from "./core/source-relations.js";
 import { leftOutWords, planSourcePrompt } from "./core/source-prompt-budget.js";
-import { canVerify, filledEvidence, newEvidenceFrom, nextEvidenceId, pointerIdOk, preparePromotion, withEvidence } from "./core/promotion.js";
+import { canVerify, filledEvidence, newEvidenceFrom, nextEvidenceId, pointerIdOk, preparePromotion, reconcilePromotionPointers, withEvidence } from "./core/promotion.js";
 import { normalizedText, normalizedUrl } from "./core/evidence-intelligence.js";
 import {
   appendReviewEvent,
@@ -7173,7 +7173,8 @@ function drawCaseFile(html) {
 let caseSourcesShown = "";
 function caseSourcesView() {
   const sources = caseDossier?.sources || [];
-  if (!state.analysis || !sources.length || !caseHolds(state.activeWorkspaceId)) return null;
+  const needsRepair = promotionRepairs.get(JSON.stringify([state.activeWorkspaceId, caseDossier?.dossier_id]))?.length;
+  if (!state.analysis || (!sources.length && !needsRepair) || !caseHolds(state.activeWorkspaceId)) return null;
   const evidence = arr(state.analysis.evidence?.items).filter((item) => typeof item?.id === "string" && item.id);
   return { sources, excerpts: caseDossier.excerpts || [], relations: relateEvidence({ evidence, sources }) };
 }
@@ -7334,6 +7335,7 @@ let promotionBusy = false;
 // Pointers not saved, by analysis and excerpt: another analysis linked to the
 // same case has its own evidence ids.
 const promotionUnsaved = new Map();
+const promotionRepairs = new Map();
 const unsavedKey = (workspaceId, excerptId) => JSON.stringify([workspaceId, excerptId]);
 // Pointers being saved, by the same key.
 const promotionPending = new Set();
@@ -7501,8 +7503,14 @@ function promotionLostHtml(excerpts) {
   }
   const refused = promotionRefusal;
   if (refused?.text !== undefined && here(refused) && !said.some(([ex]) => ex === refused.excerptId)) said.push([refused.excerptId, refused.text, promotionRefusalHtml(refused.excerptId, refused)]);
-  if (!said.length) return "";
-  return `<ul class="j-done-list" role="list" data-promote-lost>${said.map(([ex, text, html]) => `<li class="j-done-item" data-case-excerpt="${escapeHtml(ex)}"><p class="j-done-text" dir="auto">${escapeHtml(text)}</p>${html}</li>`).join("")}</ul>`;
+  const repairs = promotionRepairs.get(JSON.stringify([state.activeWorkspaceId, caseDossier?.dossier_id])) || [];
+  const repairNote = repairs.length ? `<p class="j-note" data-tone="warn" data-promote-repair>${escapeHtml(labelText(
+    "This case has an evidence link that needs repair. Compare your source notes with the committed revision before changing it, then reopen this analysis.",
+    "في هذه القضية رابط دليل يحتاج إلى إصلاح. قارن ملاحظات مصدرك بالنسخة المعتمدة قبل تغييره، ثم أعد فتح هذا التحليل.",
+    "Un lien de preuve de ce dossier nécessite une réparation. Comparez vos notes de source à la révision validée avant de le modifier, puis rouvrez cette analyse.",
+  ))}</p>` : "";
+  if (!said.length) return repairNote;
+  return `${repairNote}<ul class="j-done-list" role="list" data-promote-lost>${said.map(([ex, text, html]) => `<li class="j-done-item" data-case-excerpt="${escapeHtml(ex)}"><p class="j-done-text" dir="auto">${escapeHtml(text)}</p>${html}</li>`).join("")}</ul>`;
 }
 // A form whose excerpt is gone, no longer matches, or reads otherwise than when
 // it opened closes when the case file is drawn again, and says why; focus that
@@ -7664,6 +7672,11 @@ async function reviewPromotion(control) {
     const prepared = await preparePromotion(workspace, withEvidence(form.lens, payload, item, replaceId ? { replaceId } : {}), {
       validate: (value) => validateWorkspacePayload(workspace, value),
       deriveDiagnostics: (value) => resolutionDiagnosticsFor(workspace, value),
+      promotion: {
+        dossier_id: form.dossierId, excerpt_id: form.excerptId, source_id: excerpt.source_id,
+        evidence_id: item.id, kind: replaceId ? "fill" : "new",
+        basis: { text: excerpt.text, locator: excerpt.locator, source: { title: source.title, url: source.url, source_date: source.source_date } },
+      },
     });
     // What the record was made from; the pointer says if it changes after.
     const basis = { text: excerpt.text, locator: excerpt.locator, source: { title: source.title, url: source.url, source_date: source.source_date } };
@@ -9535,7 +9548,8 @@ async function openStoredWorkspace(id, { announce = true, collapse = announce, c
     const workspace = await WORKSPACE_REPOSITORY.get(id);
     if (!workspace) throw new Error("Workspace was not found on this device.");
     await flushCaseSave();
-    const dossier = given || (await caseFor(workspace.workspace_id));
+    let dossier = given || (await caseFor(workspace.workspace_id));
+    if (dossier) dossier = await reconcileStoredPromotions(workspace, dossier);
     if (!canApply()) return null;
     showCase(dossier);
     applyWorkspaceAnalysis(workspace, { collapse });
@@ -9545,6 +9559,30 @@ async function openStoredWorkspace(id, { announce = true, collapse = announce, c
     setWorkspaceStatus("bad", workspaceFailureMessage(error));
     return null;
   }
+}
+
+async function reconcileStoredPromotions(workspace, dossier) {
+  const key = JSON.stringify([workspace.workspace_id, dossier.dossier_id]);
+  let repairs = [];
+  let saved = dossier;
+  // Use the case's existing queue and retry once against another tab's newest
+  // record. Recompute every proof and conflict check inside that retry.
+  caseWrites = caseWrites.then(async () => {
+    try {
+      const latest = await DOSSIER_REPOSITORY.get(dossier.dossier_id);
+      if (!latest) throw new Error("Case removed");
+      saved = await writeCase(latest, async current => {
+        const result = await reconcilePromotionPointers(workspace, current);
+        repairs = result.repairs;
+        return result.dossier;
+      });
+    } catch (error) {
+      repairs = [{ code: error.code || "PROMOTION_POINTER_FAILED" }];
+    }
+  });
+  await caseWrites;
+  promotionRepairs.set(key, repairs);
+  return saved;
 }
 
 async function renderWorkspaceList() {

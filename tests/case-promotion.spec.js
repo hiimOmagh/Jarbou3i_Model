@@ -302,6 +302,10 @@ test.describe("Make it evidence", () => {
     expect(ledgerRecord.reviewer.display_name).toBe(REVIEWER);
     expect(ledgerRecord.rationale).toBe("Made from my checked excerpt.");
     expect(ledgerRecord.committed_revision_id).toBe(head.revision_id);
+    // The approved first write also carries reload recovery proof.
+    expect(after.metadata.promotion_receipts).toHaveLength(1);
+    expect(after.metadata.promotion_receipts[0].proposal_checksum).toBe(ledgerRecord.proposal_checksum);
+    expect(after.metadata.promotion_receipts[0].promotion).toMatchObject({ evidence_id: "E2", kind: "new" });
     const items = head.canonical_payload.evidence.items;
     expect(items).toHaveLength(2);
     expect(items[1]).toEqual({
