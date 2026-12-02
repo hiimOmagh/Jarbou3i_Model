@@ -24,7 +24,7 @@ for (const restored of [await verifyWorkspace(workspace), await migrateWorkspace
 // Same canonical answer pasted without Copy must remove the old provenance.
 const persist = src.slice(src.indexOf('async function persistImportedAnalysis('), src.indexOf('// A restore at startup'));
 const previous = structuredClone(workspace);
-const ctx = { structuredClone, state:{analysis,activeWorkspaceId:previous.workspace_id,analysisLens:'strategic'}, APPLICATION_SHELL:{render(){}}, LENS_REGISTRY:{manifest(){return undefined;}}, createWorkspace, answerBoundaries:new WeakMap(), WORKSPACE_REPOSITORY:{async get(){return previous;},async replace(value){return value;}},keptResults:{},writeSettings(){},setWorkspaceStatus(){},workspaceText(){},$:()=>null };
+const ctx = { structuredClone, state:{analysis,activeWorkspaceId:previous.workspace_id,analysisLens:'strategic'}, APPLICATION_SHELL:{render(){}}, LENS_REGISTRY:{manifest(){return undefined;}}, createWorkspace, answerBoundaries:new WeakMap(), WORKSPACE_REPOSITORY:{async get(){return previous;},async replace(value){return value;}},keptResults:{},noteWorkspaceSaved(){},writeSettings(){},setWorkspaceStatus(){},workspaceText(){},$:()=>null };
 vm.createContext(ctx); vm.runInContext(persist,ctx);
 const saved = await ctx.persistImportedAnalysis(analysis);
 assert.equal(saved.metadata.answer_boundary, undefined);

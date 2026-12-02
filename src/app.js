@@ -77,7 +77,7 @@ import {
   projectRevisionHistory,
 } from "./core/revision-history.js";
 import { reshapeStrategicSections, salvageStrategicAnalysis, validateStrategicAnalysis, validateStrategicDraft } from "./strategic-integrity.js";
-import { inspectStorageHealth, requestStoragePersistence } from "./core/storage-health.js";
+import { inspectStorageHealth, requestStoragePersistence, decideStorageGuidance } from "./core/storage-health.js";
 import { exportPairedBackup, preflightPairedExport } from "./core/paired-backup.js";
 
 "use strict";
@@ -7337,6 +7337,7 @@ let promotionBusy = false;
 // same case has its own evidence ids.
 const promotionUnsaved = new Map();
 const promotionRepairs = new Map();
+const promotionRecovery = new Map();
 const unsavedKey = (workspaceId, excerptId) => JSON.stringify([workspaceId, excerptId]);
 // Pointers being saved, by the same key.
 const promotionPending = new Set();
@@ -8214,10 +8215,6 @@ function workspaceText(key, values = {}) {
     resetCurrentDone: ["The current workspace was removed.", "حُذفت مساحة العمل الحالية.", "L’espace actuel a été supprimé."],
     resetConfirm: ["Click again to permanently remove every local workspace and reset app preferences", "انقر مرة أخرى لحذف كل مساحات العمل المحلية وإعادة ضبط تفضيلات الأداة نهائيًا", "Cliquez à nouveau pour supprimer définitivement tous les espaces locaux et réinitialiser les préférences"],
     resetDone: ["All local workspaces and app preferences were removed.", "حُذفت كل مساحات العمل المحلية وتفضيلات الأداة.", "Tous les espaces locaux et préférences ont été supprimés."],
-    storagePersistent: ["Persistent storage granted. Browser eviction risk is reduced, but exported backups remain necessary.", "تم منح التخزين الدائم. انخفض خطر حذف المتصفح للبيانات، لكن النسخ الاحتياطية المصدّرة تظل ضرورية.", "Stockage persistant accordé. Le risque d’éviction diminue, mais les sauvegardes exportées restent nécessaires."],
-    storageBestEffort: ["Your browser may delete saved work if your device runs low on space. Request persistent storage and export backups.", "قد يحذف المتصفح عملك المحفوظ إذا قاربت مساحة الجهاز على النفاد. اطلب التخزين الدائم وصدّر نسخًا احتياطية.", "Votre navigateur peut supprimer le travail enregistré si votre appareil manque d’espace. Demandez le stockage persistant et exportez des sauvegardes."],
-    storagePressure: ["Storage pressure detected ({percent}% used). Export a backup before adding more work.", "تم اكتشاف ضغط في التخزين ({percent}% مستخدم). صدّر نسخة احتياطية قبل إضافة عمل جديد.", "Pression de stockage détectée ({percent} % utilisés). Exportez une sauvegarde avant d’ajouter du travail."],
-    storageUnknown: ["Storage durability or quota cannot be measured in this browser. Treat local data as best effort and export backups.", "لا يمكن قياس ديمومة التخزين أو حصته في هذا المتصفح. اعتبر البيانات المحلية بأفضل جهد وصدّر نسخًا احتياطية.", "La durabilité ou le quota ne peut pas être mesuré. Considérez les données locales comme provisoires et exportez des sauvegardes."],
     empty: ["No saved workspaces yet. Close this and try a sample to create one.", "لا توجد مساحات عمل محفوظة بعد. أغلق هذه النافذة وجرّب مثالًا لإنشاء واحدة.", "Aucun espace de travail enregistré. Fermez cette fenêtre et essayez un exemple pour en créer un."],
     open: ["Open", "فتح", "Ouvrir"],
     current: ["Current", "الحالية", "Actuel"],
@@ -8254,23 +8251,52 @@ function workspaceText(key, values = {}) {
   );
 }
 
-function formatStorageHealth(health) {
-  if (health.state === "persistent") return workspaceText("storagePersistent");
-  if (["pressure", "critical"].includes(health.state)) {
-    return workspaceText("storagePressure", { percent: Math.round((health.usageRatio || 0) * 100) });
-  }
-  if (!health.supported || (health.persisted === null && health.usageRatio === null)) return workspaceText("storageUnknown");
-  return workspaceText("storageBestEffort");
+// Session-only observations; no backup/recovery action writes to either store.
+const storageGuidanceSession = { health: {}, writeError: null, preflight: null, busy: false, exported: false };
+
+function renderStorageGuidance() {
+  const target = $("storageGuidance");
+  if (!target) return;
+  const select = $("pairedBackupCaseSelect");
+  const caseRecovery = [...promotionRecovery.values()].filter(entry => entry.dossierId === select.value);
+  const recovery = {
+    repairs: caseRecovery.flatMap(entry => entry.repairs),
+    reconciled: caseRecovery.reduce((sum, entry) => sum + entry.reconciled, 0),
+  };
+  const guidance = decideStorageGuidance({ ...storageGuidanceSession, recovery,
+    hasCases: select.options.length > 1 });
+  target.dataset.state = guidance.state;
+  target.dataset.action = guidance.action;
+  $("storageHealth").dataset.tone = ["pressure", "quota"].includes(guidance.state) ? "warn"
+    : ["incomplete", "backupFailed", "changed"].includes(guidance.state) ? "crit" : "ok";
+  $("storageHealth").textContent = `${t(`storageGuidance.${guidance.state}`)} ${t("storageGuidance.limit")}`;
+  const button = $("storageGuidanceAction");
+  const clickable = ["chooseCase", "checkCase", "exportBackup"].includes(guidance.action);
+  button.hidden = !clickable;
+  button.textContent = t(`storageGuidance.${guidance.action}`);
+  $("storageGuidanceNext").hidden = clickable;
+  $("storageGuidanceNext").textContent = clickable ? "" : t(`storageGuidance.${guidance.action}`);
 }
 
 async function renderStorageHealth({ request = false } = {}) {
-  const target = $("storageHealth");
-  if (!target) return;
   const health = request ? await requestStoragePersistence() : await inspectStorageHealth();
-  target.dataset.state = health.state;
-  target.dataset.tone = { persistent: "ok", pressure: "warn", critical: "crit" }[health.state] || "idle";
-  target.textContent = formatStorageHealth(health);
+  // Reopening the dialog does not erase the browser's denied request.
+  storageGuidanceSession.health = { ...health,
+    persistenceRequest: health.persistenceRequest || storageGuidanceSession.health.persistenceRequest };
   $("workspaceProtectStorage").hidden = health.persisted === true || !health.canPersist;
+  renderStorageGuidance();
+}
+
+function noteWorkspaceSaved() {
+  storageGuidanceSession.writeError = null;
+  renderStorageGuidance();
+}
+
+function noteStorageFailure(error) {
+  if (error?.code === "STORAGE_QUOTA_EXCEEDED" || error?.name === "QuotaExceededError") {
+    storageGuidanceSession.writeError = { code: error.code, name: error.name };
+    renderStorageGuidance();
+  }
 }
 
 function setWorkspaceStatus(kind, message) {
@@ -8293,6 +8319,7 @@ function noteWriteConflict(error, workspace) {
 }
 
 function workspaceFailureMessage(error) {
+  noteStorageFailure(error);
   if (error?.code === "WORKSPACE_EXISTS") return workspaceText("duplicate");
   if (error?.code === "WRITE_CONFLICT") return workspaceText("conflict");
   if (state.lang === "en") return workspaceText("error", { message: error?.message || error?.code || "unknown" });
@@ -8707,6 +8734,7 @@ async function saveEditorDraft() {
     const expectedRevision = state.editorWorkspace.repository_revision;
     const next = await writeEditorDraft(state.editorWorkspace, snapshot.payload);
     const saved = await WORKSPACE_REPOSITORY.replace(next, { expectedRevision });
+    noteWorkspaceSaved();
     state.editorWorkspace = saved;
     state.editorSession = createCanonicalEditorSession({ payload: saved.working_draft.canonical_payload, validate: validateEditorPayload });
     await RECOVERY_JOURNAL.discard(saved.workspace_id);
@@ -9139,6 +9167,7 @@ async function commitResolutionTransaction() {
       approved: $("resolutionConfirm").checked,
     });
     const saved = await WORKSPACE_REPOSITORY.replace(next, { expectedRevision });
+    noteWorkspaceSaved();
     resolutionCommitPending = false;
     $("resolutionStatus").dataset.tone = "ok";
     const message = resolutionText(state.resolutionProposal.transaction?.type === "revision_restore" ? "restored" : "committed");
@@ -9410,6 +9439,7 @@ async function applyReviewLedgerEvent() {
       } : null,
     });
     state.ledgerWorkspace = await WORKSPACE_REPOSITORY.replace(next, { expectedRevision });
+    noteWorkspaceSaved();
     $("ledgerRationale").value = "";
     $("ledgerWaiverScope").value = "";
     $("ledgerWaiverRisk").value = "";
@@ -9451,7 +9481,10 @@ async function persistImportedAnalysis(analysis, previousId = state.activeWorksp
     // The analysis already open, imported again, is not saved twice.
     const previous = previousId && await WORKSPACE_REPOSITORY.get(previousId).catch(() => null);
     const same = previous?.working_draft.payload_checksum === workspace.working_draft.payload_checksum;
-    if (!same) await WORKSPACE_REPOSITORY.create(workspace);
+    if (!same) {
+      await WORKSPACE_REPOSITORY.create(workspace);
+      noteWorkspaceSaved();
+    }
     let saved = same ? previous : workspace;
     if (same && JSON.stringify(previous.metadata.answer_boundary) !== JSON.stringify(workspace.metadata.answer_boundary)) {
       if (workspace.metadata.answer_boundary) previous.metadata.answer_boundary = workspace.metadata.answer_boundary;
@@ -9460,6 +9493,7 @@ async function persistImportedAnalysis(analysis, previousId = state.activeWorksp
       const expectedRevision = previous.repository_revision;
       previous.repository_revision += 1;
       saved = await WORKSPACE_REPOSITORY.replace(previous, { expectedRevision });
+      noteWorkspaceSaved();
     }
     // The lens changed while it saved: the result set aside keeps its
     // workspace, and the other lens on screen is left as it is.
@@ -9566,6 +9600,7 @@ async function reconcileStoredPromotions(workspace, dossier) {
   const key = JSON.stringify([workspace.workspace_id, dossier.dossier_id]);
   let repairs = [];
   let saved = dossier;
+  let reconciled = 0;
   // Use the case's existing queue and retry once against another tab's newest
   // record. Recompute every proof and conflict check inside that retry.
   caseWrites = caseWrites.then(async () => {
@@ -9575,6 +9610,7 @@ async function reconcileStoredPromotions(workspace, dossier) {
       saved = await writeCase(latest, async current => {
         const result = await reconcilePromotionPointers(workspace, current);
         repairs = result.repairs;
+        reconciled = result.reconciled;
         return result.dossier;
       });
     } catch (error) {
@@ -9583,6 +9619,8 @@ async function reconcileStoredPromotions(workspace, dossier) {
   });
   await caseWrites;
   promotionRepairs.set(key, repairs);
+  promotionRecovery.set(key, { dossierId: dossier.dossier_id, repairs, reconciled });
+  renderStorageGuidance();
   return saved;
 }
 
@@ -9886,6 +9924,9 @@ function validatePairedPayload(payload, identity) {
 }
 
 function showPairedExportFailure(id, failure) {
+  storageGuidanceSession.preflight = { ...failure, ok: false };
+  storageGuidanceSession.exported = false;
+  renderStorageGuidance();
   const missing = failure?.missingWorkspaceIds || [];
   const corrupt = failure?.corruptWorkspaceIds || [];
   if (missing.length || corrupt.length) {
@@ -9904,6 +9945,10 @@ async function refreshPairedExportPreflight() {
   const dossierId = $("pairedBackupCaseSelect").value;
   const button = $("pairedBackupExport");
   button.disabled = true;
+  storageGuidanceSession.preflight = null;
+  storageGuidanceSession.exported = false;
+  storageGuidanceSession.busy = Boolean(dossierId);
+  renderStorageGuidance();
   if (!dossierId) {
     $("pairedBackupQuestion").hidden = true;
     setPairedMessage("pairedExportPreflight", "idle", "chooseCase");
@@ -9919,6 +9964,7 @@ async function refreshPairedExportPreflight() {
       dossierRepository: DOSSIER_REPOSITORY, workspaceRepository: WORKSPACE_REPOSITORY,
       validatePayload: validatePairedPayload });
     if (seq !== pairedExportPreflightSeq) return;
+    storageGuidanceSession.preflight = preflight;
     if (preflight.ok) {
       button.disabled = false;
       const summary = preflight.summary;
@@ -9929,6 +9975,11 @@ async function refreshPairedExportPreflight() {
     } else showPairedExportFailure("pairedExportPreflight", preflight);
   } catch (error) {
     if (seq === pairedExportPreflightSeq) showPairedExportFailure("pairedExportPreflight", error);
+  } finally {
+    if (seq === pairedExportPreflightSeq) {
+      storageGuidanceSession.busy = false;
+      renderStorageGuidance();
+    }
   }
 }
 
@@ -9959,6 +10010,10 @@ function renderPairedBackupSection(dossiers) {
   if (select.value) setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
   $("pairedBackupExport").disabled = !select.value || pairedExportBusy;
   setPairedMessage("pairedExportPreflight", "idle", verified.length ? "chooseCase" : "noCases");
+  storageGuidanceSession.preflight = null;
+  storageGuidanceSession.exported = false;
+  storageGuidanceSession.busy = pairedExportBusy;
+  renderStorageGuidance();
 }
 
 async function exportSelectedPairedBackup() {
@@ -9966,6 +10021,9 @@ async function exportSelectedPairedBackup() {
   const dossierId = select.value;
   if (!dossierId || pairedExportBusy) return;
   pairedExportBusy = true;
+  storageGuidanceSession.busy = true;
+  storageGuidanceSession.exported = false;
+  renderStorageGuidance();
   ++pairedExportPreflightSeq;
   select.disabled = true;
   $("pairedBackupExport").disabled = true;
@@ -9976,6 +10034,8 @@ async function exportSelectedPairedBackup() {
       validatePayload: validatePairedPayload });
     download(`${safeFileSlug(result.summary.question, "research-case")}-full-backup.json`,
       `${JSON.stringify(result.archive, null, 2)}\n`, "application/json");
+    storageGuidanceSession.preflight = { ok: true };
+    storageGuidanceSession.exported = true;
     setPairedMessage("pairedBackupStatus", "good", "exported", {
       workspaces: result.summary.workspacesCount, links: result.summary.linksCount,
     });
@@ -9983,6 +10043,8 @@ async function exportSelectedPairedBackup() {
     showPairedExportFailure("pairedBackupStatus", { ...error?.details, code: error?.code });
   } finally {
     pairedExportBusy = false;
+    storageGuidanceSession.busy = false;
+    renderStorageGuidance();
     select.disabled = false;
     // Selection/click checks are deliberate; ordinary dialog renders never validate every payload.
     $("pairedBackupExport").disabled = !select.value;
@@ -10252,6 +10314,7 @@ async function importWorkspaceFile(file) {
     }
     const workspace = await parseWorkspaceBundle(await file.text());
     await WORKSPACE_REPOSITORY.create(workspace);
+    noteWorkspaceSaved();
     showCase(await caseFor(workspace.workspace_id));
     applyWorkspaceAnalysis(workspace);
     discardTrip();
@@ -10895,6 +10958,13 @@ $("caseRestoreFile").onchange = async (event) => {
 };
 $("pairedBackupCaseSelect").onchange = refreshPairedExportPreflight;
 $("pairedBackupExport").onclick = exportSelectedPairedBackup;
+$("storageGuidanceAction").onclick = () => {
+  const action = $("storageGuidance").dataset.action;
+  if (action === "exportBackup") return exportSelectedPairedBackup();
+  const select = $("pairedBackupCaseSelect");
+  if (action === "checkCase" || (action === "chooseCase" && select.value)) return refreshPairedExportPreflight();
+  select.focus();
+};
 $("caseList").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (button?.dataset.caseOpen) openCase(button.dataset.caseOpen);
