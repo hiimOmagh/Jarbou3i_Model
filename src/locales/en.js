@@ -472,4 +472,20 @@ export default {
     },
     sampleLoadedBiopolitical:
       "Biopolitical sample loaded. Review the governance layers or replace it with your topic.",
+    pairedBackup: {
+      "title": "Full backup",
+      "hint": "Save the case, all linked answers, and their links in one full backup file.",
+      "selectCase": "Choose a case",
+      "exportBtn": "Export full backup",
+      "noCases": "Create or open a case on this device before exporting a full backup.",
+      "untitled": "Untitled case",
+      "chooseCase": "Choose a case to check it, then export its full backup.",
+      "selectedCase": "Selected case: {question}",
+      "checking": "The case and its linked answers are being checked.",
+      "exportReady": "The full backup is ready to export. Linked answers: {workspaces}. Links: {links}. Sources: {sources}. Excerpts: {excerpts}.",
+      "exportIncomplete": "The full backup cannot be exported. Missing answers: {missing}. Missing answer IDs: {ids}. Damaged answers: {damaged}. Damaged answer IDs: {damagedIds}.",
+      "exportChanged": "The case or a linked answer changed during export. Check the case again and retry the full backup. Error code: {code}.",
+      "exportFailed": "The full backup could not be exported. Check the case and its linked answers, then retry. Error code: {code}.",
+      "exported": "The full backup was exported. Linked answers: {workspaces}. Links: {links}."
+    },
   };

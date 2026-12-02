@@ -487,4 +487,20 @@ export default {
     },
     sampleLoadedBiopolitical:
       "Exemple biopolitique chargé. Examinez les couches de gouvernement ou remplacez-le par votre sujet.",
+    pairedBackup: {
+      "title": "Sauvegarde complète",
+      "hint": "Enregistrez le dossier, toutes les réponses associées et leurs liens dans un seul fichier de sauvegarde complète.",
+      "selectCase": "Choisir un dossier",
+      "exportBtn": "Exporter la sauvegarde complète",
+      "noCases": "Créez ou ouvrez un dossier sur cet appareil avant d’exporter une sauvegarde complète.",
+      "untitled": "Dossier sans titre",
+      "chooseCase": "Choisissez un dossier pour le vérifier, puis exportez sa sauvegarde complète.",
+      "selectedCase": "Dossier sélectionné : {question}",
+      "checking": "Le dossier et ses réponses associées sont en cours de vérification.",
+      "exportReady": "La sauvegarde complète est prête à être exportée. Réponses associées : {workspaces}. Liens : {links}. Sources : {sources}. Extraits : {excerpts}.",
+      "exportIncomplete": "La sauvegarde complète ne peut pas être exportée. Réponses manquantes : {missing}. Identifiants des réponses manquantes : {ids}. Réponses endommagées : {damaged}. Identifiants des réponses endommagées : {damagedIds}.",
+      "exportChanged": "Le dossier ou une réponse associée a changé pendant l’exportation. Vérifiez à nouveau le dossier, puis réessayez la sauvegarde complète. Code d’erreur : {code}.",
+      "exportFailed": "La sauvegarde complète n’a pas pu être exportée. Vérifiez le dossier et ses réponses associées, puis réessayez. Code d’erreur : {code}.",
+      "exported": "La sauvegarde complète a été exportée. Réponses associées : {workspaces}. Liens : {links}."
+    },
   };
