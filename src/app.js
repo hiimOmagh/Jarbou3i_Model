@@ -78,6 +78,7 @@ import {
 } from "./core/revision-history.js";
 import { reshapeStrategicSections, salvageStrategicAnalysis, validateStrategicAnalysis, validateStrategicDraft } from "./strategic-integrity.js";
 import { inspectStorageHealth, requestStoragePersistence } from "./core/storage-health.js";
+import { exportPairedBackup, preflightPairedExport } from "./core/paired-backup.js";
 
 "use strict";
 const I18N = { ar, en, fr };
@@ -9715,6 +9716,7 @@ async function renderCaseList(onDevice) {
   } catch (error) {
     $("caseList").replaceChildren();
     setCaseListStatus("bad", workspaceFailureMessage(error));
+    renderPairedBackupSection([]);
     return;
   }
   const date = new Intl.DateTimeFormat(state.lang, { dateStyle: "medium", timeStyle: "short" });
@@ -9747,6 +9749,7 @@ async function renderCaseList(onDevice) {
         return `<article class="j-ws-row"${current ? ' aria-current="true"' : ""} data-case-row="${id}"><div><p class="j-ws-name" id="caseName-${index}" dir="auto">${escapeHtml(entry.framing.question || caseListText("untitled"))}</p><div class="j-ws-meta">${meta}</div></div><div class="j-ws-row-acts">${remove}<button class="j-btn" type="button" data-case-export="${id}" aria-describedby="caseName-${index}">${escapeHtml(caseListText("export"))}</button>${open}</div></article>`;
       }).join("")
     : `<p class="j-ws-empty">${escapeHtml(caseListText("empty"))}</p>`;
+  renderPairedBackupSection(dossiers);
 }
 // A case opens its newest answer on this device; without one, its framing
 // opens in the topic step, ready for the next answer.
@@ -9845,6 +9848,145 @@ async function restoreCaseFile(file) {
     setCaseListStatus(error?.code === "DOSSIER_EXISTS" ? "warn" : "bad", caseFileMessage(error));
   }
   await renderWorkspaceList();
+}
+
+let pairedExportPreflightSeq = 0;
+let pairedExportBusy = false;
+
+function pairedText(key) {
+  return String(t(`pairedBackup.${key}`) || "");
+}
+
+// Keep user questions and technical identifiers as text, isolated from surrounding RTL copy.
+function setPairedMessage(id, kind, key, values = {}) {
+  const target = $(id);
+  target.dataset.tone = { good: "ok", warn: "warn", bad: "crit" }[kind] || "idle";
+  target.replaceChildren();
+  for (const part of pairedText(key).split(/(\{\w+\})/)) {
+    const name = /^\{(\w+)\}$/.exec(part)?.[1];
+    if (!name) {
+      target.append(part);
+    } else {
+      const value = document.createElement("bdi");
+      value.dir = name === "question" ? "auto" : "ltr";
+      value.textContent = String(values[name] ?? "");
+      target.appendChild(value);
+    }
+  }
+}
+
+function validatePairedPayload(payload, identity) {
+  if (identity?.lens_id === "biopolitical") {
+    return { valid: Boolean(BIO_INTEGRITY.validateImport(payload)?.ok) };
+  }
+  if (identity?.lens_id === "strategic") {
+    return { valid: Boolean(validateStrategicAnalysis(payload).ok || validateStrategicDraft(payload).ok) };
+  }
+  return { valid: false };
+}
+
+function showPairedExportFailure(id, failure) {
+  const missing = failure?.missingWorkspaceIds || [];
+  const corrupt = failure?.corruptWorkspaceIds || [];
+  if (missing.length || corrupt.length) {
+    setPairedMessage(id, "bad", "exportIncomplete", {
+      missing: missing.length, ids: missing.join(", ") || "—",
+      damaged: corrupt.length, damagedIds: corrupt.join(", ") || "—",
+    });
+  } else {
+    setPairedMessage(id, "bad", failure?.code === "PAIRED_BACKUP_CHANGED_DURING_EXPORT" ? "exportChanged" : "exportFailed",
+      { code: failure?.code || "PAIRED_BACKUP_INVALID" });
+  }
+}
+
+async function refreshPairedExportPreflight() {
+  const seq = ++pairedExportPreflightSeq;
+  const dossierId = $("pairedBackupCaseSelect").value;
+  const button = $("pairedBackupExport");
+  button.disabled = true;
+  if (!dossierId) {
+    $("pairedBackupQuestion").hidden = true;
+    setPairedMessage("pairedExportPreflight", "idle", "chooseCase");
+    return;
+  }
+  if (pairedExportBusy) return;
+  const option = $("pairedBackupCaseSelect").selectedOptions[0];
+  $("pairedBackupQuestion").hidden = false;
+  setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: option.textContent });
+  setPairedMessage("pairedExportPreflight", "idle", "checking");
+  try {
+    const preflight = await preflightPairedExport({ dossierId,
+      dossierRepository: DOSSIER_REPOSITORY, workspaceRepository: WORKSPACE_REPOSITORY,
+      validatePayload: validatePairedPayload });
+    if (seq !== pairedExportPreflightSeq) return;
+    if (preflight.ok) {
+      button.disabled = false;
+      const summary = preflight.summary;
+      setPairedMessage("pairedExportPreflight", "good", "exportReady", {
+        workspaces: summary.workspacesCount, links: summary.linksCount,
+        sources: summary.sourcesCount, excerpts: summary.excerptsCount,
+      });
+    } else showPairedExportFailure("pairedExportPreflight", preflight);
+  } catch (error) {
+    if (seq === pairedExportPreflightSeq) showPairedExportFailure("pairedExportPreflight", error);
+  }
+}
+
+function renderPairedBackupSection(dossiers) {
+  ++pairedExportPreflightSeq;
+  $("pairedBackupTitle").textContent = pairedText("title");
+  $("pairedBackupHint").textContent = pairedText("hint");
+  $("pairedBackupCaseLabel").textContent = pairedText("selectCase");
+  $("pairedBackupExport").textContent = pairedText("exportBtn");
+  const select = $("pairedBackupCaseSelect");
+  const previous = select.value;
+  const verified = dossiers.filter((entry) => entry.integrity_status === "verified");
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = pairedText("selectCase");
+  select.appendChild(placeholder);
+  for (const entry of verified) {
+    const option = document.createElement("option");
+    option.value = entry.dossier_id;
+    option.textContent = entry.framing?.question || pairedText("untitled");
+    select.appendChild(option);
+  }
+  select.value = verified.some((entry) => entry.dossier_id === previous) ? previous : "";
+  select.disabled = pairedExportBusy;
+  $("pairedBackupCaseField").hidden = !verified.length;
+  $("pairedBackupQuestion").hidden = !select.value;
+  if (select.value) setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
+  $("pairedBackupExport").disabled = !select.value || pairedExportBusy;
+  setPairedMessage("pairedExportPreflight", "idle", verified.length ? "chooseCase" : "noCases");
+}
+
+async function exportSelectedPairedBackup() {
+  const select = $("pairedBackupCaseSelect");
+  const dossierId = select.value;
+  if (!dossierId || pairedExportBusy) return;
+  pairedExportBusy = true;
+  ++pairedExportPreflightSeq;
+  select.disabled = true;
+  $("pairedBackupExport").disabled = true;
+  setPairedMessage("pairedBackupStatus", "idle", "checking");
+  try {
+    const result = await exportPairedBackup({ dossierId,
+      dossierRepository: DOSSIER_REPOSITORY, workspaceRepository: WORKSPACE_REPOSITORY,
+      validatePayload: validatePairedPayload });
+    download(`${safeFileSlug(result.summary.question, "research-case")}-full-backup.json`,
+      `${JSON.stringify(result.archive, null, 2)}\n`, "application/json");
+    setPairedMessage("pairedBackupStatus", "good", "exported", {
+      workspaces: result.summary.workspacesCount, links: result.summary.linksCount,
+    });
+  } catch (error) {
+    showPairedExportFailure("pairedBackupStatus", { ...error?.details, code: error?.code });
+  } finally {
+    pairedExportBusy = false;
+    select.disabled = false;
+    // Selection/click checks are deliberate; ordinary dialog renders never validate every payload.
+    $("pairedBackupExport").disabled = !select.value;
+  }
 }
 
 async function openWorkspaceDialog(invoker = document.activeElement) {
@@ -10751,6 +10893,8 @@ $("caseRestoreFile").onchange = async (event) => {
   if (file) await restoreCaseFile(file);
   event.target.value = "";
 };
+$("pairedBackupCaseSelect").onchange = refreshPairedExportPreflight;
+$("pairedBackupExport").onclick = exportSelectedPairedBackup;
 $("caseList").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (button?.dataset.caseOpen) openCase(button.dataset.caseOpen);

@@ -85,6 +85,8 @@
 <link rel="modulepreload" href="src/core/revision-history.js" />
 <link rel="modulepreload" href="src/strategic-integrity.js" />
 <link rel="modulepreload" href="src/core/storage-health.js" />
+<link rel="modulepreload" href="src/core/case-archive.js" />
+<link rel="modulepreload" href="src/core/paired-backup.js" />
 <link rel="preload" as="image" href="assets/jarbou3i-mascot-192.png" fetchpriority="high" />
 </head>
 <body>
@@ -410,6 +412,20 @@
         <button class="j-btn" data-variant="danger" id="workspaceResetCurrent" type="button" disabled>حذف الحالية</button>
         <button class="j-btn" data-variant="danger" id="workspaceResetAll" type="button">إعادة ضبط الكل</button>
       </div>
+    </div>
+    <div class="j-root j-ws" id="pairedBackupSection">
+      <h4 class="j-ws-title" id="pairedBackupTitle"></h4>
+      <p class="j-ws-empty" id="pairedBackupHint"></p>
+      <div class="j-field" id="pairedBackupCaseField" hidden>
+        <label class="j-label" id="pairedBackupCaseLabel" for="pairedBackupCaseSelect"></label>
+        <select class="j-input" id="pairedBackupCaseSelect" aria-describedby="pairedExportPreflight"></select>
+      </div>
+      <p class="j-ws-empty" id="pairedBackupQuestion" hidden></p>
+      <p class="j-note" data-tone="idle" id="pairedExportPreflight" role="status" aria-live="polite"></p>
+      <div class="j-ws-acts">
+        <button class="j-btn" id="pairedBackupExport" type="button" disabled></button>
+      </div>
+      <p class="j-note" data-tone="idle" id="pairedBackupStatus" role="status" aria-live="polite"></p>
     </div>
     <div class="j-root j-ws">
       <h4 class="j-ws-title" id="caseListTitle">القضايا</h4>
