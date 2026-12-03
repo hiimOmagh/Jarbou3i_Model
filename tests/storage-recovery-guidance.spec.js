@@ -48,6 +48,11 @@ async function seed(page, mode = 'ready') {
     } finally { dr.close(); wr.close(); }
   }, { sample, mode });
 }
+// Opening ends by redrawing the backup section, which drops any check made before it.
+async function openStored(page, seeded) {
+  await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+  await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveAttribute('aria-current', 'true');
+}
 async function selectCase(page, id) {
   await page.locator('#pairedBackupCaseSelect').selectOption(id);
 }
@@ -142,8 +147,7 @@ for (const mode of ['repair', 'reconciled']) {
     const seeded = await seed(page, mode);
     const other = await seed(page);
     await page.locator('#workspaceSaveState').click();
-    await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
-    await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveAttribute('aria-current', 'true');
+    await openStored(page, seeded);
     await selectCase(page, seeded.dossierId);
     await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', mode);
     if (mode === 'repair') await expect(page.locator('#storageHealth')).toHaveAttribute('data-tone', 'warn');
@@ -221,7 +225,7 @@ for (const mode of ['missing', 'read-failed']) {
 test('removing a linked workspace invalidates a successful preflight', async ({ page }) => {
   const seeded = await seed(page);
   await page.locator('#workspaceSaveState').click();
-  await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+  await openStored(page, seeded);
   await selectCase(page, seeded.dossierId);
   await expect(page.locator('#pairedBackupExport')).toBeEnabled();
   await page.locator('#workspaceResetCurrent').click();
@@ -276,7 +280,7 @@ for (const change of ['workspace', 'case']) {
   test(`${change}: saving invalidates preflight before the backup section redraws`, async ({ page }) => {
     const seeded = await seed(page);
     await page.locator('#workspaceSaveState').click();
-    await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+    await openStored(page, seeded);
     await selectCase(page, seeded.dossierId);
     await expect(page.locator('#pairedBackupExport')).toBeEnabled();
     if (change === 'workspace') {
@@ -316,7 +320,7 @@ for (const action of ['workspaceResetCurrent', 'workspaceResetAll', 'removeCase'
   test(`${action}: removal clears quota and promotion recovery observations`, async ({ page }) => {
     const seeded = await seed(page, 'repair');
     await page.locator('#workspaceSaveState').click();
-    await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+    await openStored(page, seeded);
     await selectCase(page, seeded.dossierId);
     await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'repair');
     await selectCase(page, '');
@@ -336,8 +340,7 @@ for (const action of ['workspaceResetCurrent', 'workspaceResetAll', 'removeCase'
     await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'quota');
     await page.evaluate(() => window.restoreWorkspacePut());
     if (action === 'workspaceResetCurrent') {
-      const open = page.locator(`[data-workspace-open="${seeded.workspaceId}"]`);
-      await open.click();
+      await openStored(page, seeded);
       await expect(page.locator('#workspaceResetCurrent')).toBeEnabled();
     }
     const button = action === 'removeCase' ? page.locator(`[data-case-remove="${seeded.dossierId}"]`) : page.locator(`#${action}`);
