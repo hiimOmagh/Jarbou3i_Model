@@ -4,6 +4,7 @@
 
 ### What you will notice
 
+- Choices, examples, list rows and command options now shrink very slightly while pressed, so a tap visibly registers.
 - The README now tells users of the old GitHub Pages address how to export their workspace bundle and import it on https://jarbou3i-model.pages.dev/ (English, Arabic, French). Saved work is tied to the website address and does not move by itself.
 
 ## v2.1.0-alpha.58

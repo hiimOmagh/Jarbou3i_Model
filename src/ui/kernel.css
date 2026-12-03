@@ -336,6 +336,7 @@ textarea.j-input { resize: vertical; line-height: 1.5; }
   border-radius: var(--j-r-2); color: var(--j-fg-muted); cursor: pointer;
 }
 .j-option:hover { background: var(--j-raise); color: var(--j-fg); }
+.j-option:active { transform: scale(.99); }
 /* The option you are on: tinted and ringed like the current station. */
 .j-option[aria-selected="true"] { background: var(--j-signal-wash); color: var(--j-fg); font-weight: 600; }
 .j-option[aria-selected="true"]::before {
