@@ -51,6 +51,7 @@ html:has(.j-modal-back[data-variant="sheet"][aria-hidden="false"]) { overflow: h
   border-block-start: 1px solid var(--j-line); border-radius: 0; background: transparent; color: var(--j-fg); text-align: start; cursor: pointer;
 }
 .j-pick:hover { background: var(--j-raise); }
+.j-pick:active { transform: scale(.99); }
 .j-pick:focus-visible { outline: 3px solid var(--j-signal); outline-offset: -3px; }
 /* Pressed under an ink rule too, not by colour alone. */
 .j-pick[aria-pressed="true"] { padding-block-start: calc(var(--j-s-2) - 1px); border-block-start: 2px solid var(--j-ink); background: var(--j-signal-wash); }
