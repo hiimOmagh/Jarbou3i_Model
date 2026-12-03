@@ -403,6 +403,8 @@ for (const operation of ['preflight', 'export']) {
 test(`redrawing during ${operation} preserves its result`, async ({ page }) => {
   const seeded = await seed(page);
   await page.locator('#workspaceSaveState').click();
+  // Opening hashes the records: pause only once that is over, or the pause takes one of those calls.
+  await expect(page.locator('#workspaceBackdrop')).toHaveClass(/show/);
   if (operation === 'export') {
     await selectCase(page, seeded.dossierId);
     await expect(page.locator('#pairedBackupExport')).toBeEnabled();
