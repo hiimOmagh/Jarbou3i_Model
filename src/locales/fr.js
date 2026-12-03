@@ -487,6 +487,28 @@ export default {
     },
     sampleLoadedBiopolitical:
       "Exemple biopolitique chargé. Examinez les couches de gouvernement ou remplacez-le par votre sujet.",
+    storageGuidance: {
+      "denied": "Le navigateur n’a pas accordé la protection du stockage.",
+      "persistent": "Le navigateur a accordé la protection du stockage. Cela réduit le risque de suppression automatique.",
+      "pressure": "Le stockage du navigateur est presque plein.",
+      "unknown": "Ce navigateur ne peut pas indiquer la protection du stockage ou l’espace disponible.",
+      "bestEffort": "Le stockage du navigateur n’a pas de protection supplémentaire.",
+      "quota": "Un enregistrement a échoué car le stockage du navigateur est plein. Les dernières modifications peuvent manquer dans une sauvegarde.",
+      "incomplete": "Cette sauvegarde complète est incomplète car des réponses liées sont absentes ou endommagées. L’export est bloqué.",
+      "changed": "Le dossier a changé pendant l’export. Aucune nouvelle sauvegarde complète n’a été téléchargée.",
+      "backupFailed": "La sauvegarde complète n’a pas pu être vérifiée ou téléchargée.",
+      "repair": "Un lien de preuve nécessite encore une réparation. Il n’a pas pu être résolu automatiquement.",
+      "reconciled": "Les liens de preuve ont été récupérés à partir des révisions validées. L’analyse enregistrée n’a pas été modifiée.",
+      "checking": "Le dossier et ses réponses liées sont en cours de vérification.",
+      "downloaded": "Le téléchargement de la sauvegarde complète a démarré. Cela ne confirme pas que le fichier est enregistré.",
+      "limit": "Les données du navigateur peuvent toujours être perdues.",
+      "chooseCase": "Choisir un dossier",
+      "checkCase": "Vérifier à nouveau le dossier",
+      "exportBackup": "Exporter la sauvegarde complète",
+      "keepBackup": "Si vous avez un fichier de sauvegarde, conservez-le hors de ce navigateur.",
+      "wait": "Attendez la fin de la vérification.",
+      "saveFile": "Enregistrez le fichier téléchargé hors de ce navigateur."
+    },
     pairedBackup: {
       "title": "Sauvegarde complète",
       "hint": "Enregistrez le dossier, toutes les réponses associées et leurs liens dans un seul fichier de sauvegarde complète.",

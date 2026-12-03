@@ -34,6 +34,48 @@ export async function requestStoragePersistence(storageManager = globalThis.navi
   if (!storageManager || typeof storageManager.persist !== "function") {
     return inspectStorageHealth(storageManager);
   }
-  try { await storageManager.persist(); } catch { /* The browser owns this permission decision. */ }
-  return inspectStorageHealth(storageManager);
+  let persistenceRequest;
+  try { persistenceRequest = await storageManager.persist() === true ? "granted" : "denied"; }
+  catch { persistenceRequest = "unavailable"; }
+  return Object.freeze({ ...await inspectStorageHealth(storageManager), persistenceRequest });
+}
+
+/** Read-only guidance. Only a successful paired preflight can offer full export. */
+export function decideStorageGuidance({ health = {}, writeError, preflight, recovery, hasCases = false, selectedCase = false, busy = false, exported = false } = {}) {
+  let action = "keepBackup";
+  if (hasCases) { // guard: has-cases
+    action = selectedCase ? "checkCase" : "chooseCase";
+    if (preflight?.ok === true) { // guard: ready
+      action = "exportBackup";
+    }
+  }
+  const result = (state, next = action) => Object.freeze({ state, action: next });
+  if (busy) { // guard: busy
+    return result("checking", "wait");
+  }
+  if (preflight && (preflight.missingWorkspaceIds?.length || preflight.corruptWorkspaceIds?.length || ["PAIRED_BACKUP_INCOMPLETE", "PAIRED_BACKUP_CORRUPT_MEMBER"].includes(preflight.code))) { // guard: incomplete
+    return result("incomplete", "keepBackup");
+  }
+  if (preflight?.ok === false) { // guard: failed
+    if (recovery?.repairs?.length) return result("repair", "keepBackup");
+    return result(preflight.code === "PAIRED_BACKUP_CHANGED_DURING_EXPORT" ? "changed" : "backupFailed", "checkCase");
+  }
+  if (exported) { // guard: exported
+    return result("downloaded", "saveFile");
+  }
+  if (writeError?.code === "STORAGE_QUOTA_EXCEEDED" || writeError?.name === "QuotaExceededError") { // guard: quota
+    return result("quota");
+  }
+  if (recovery?.repairs?.length) { // guard: repair
+    return result("repair");
+  }
+  if (recovery?.reconciled > 0) { // guard: reconciled
+    return result("reconciled");
+  }
+  if (health.persistenceRequest === "denied" && health.persisted !== true) { // guard: denied
+    return result("denied");
+  }
+  if (["pressure", "critical"].includes(health.state)) return result("pressure");
+  if (health.persisted === true) return result("persistent");
+  return result(health.persisted === false ? "bestEffort" : "unknown");
 }

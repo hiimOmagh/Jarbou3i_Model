@@ -472,6 +472,28 @@ export default {
     },
     sampleLoadedBiopolitical:
       "Biopolitical sample loaded. Review the governance layers or replace it with your topic.",
+    storageGuidance: {
+      "denied": "The browser did not grant storage protection.",
+      "persistent": "The browser granted storage protection. This reduces the risk of automatic removal.",
+      "pressure": "Browser storage is nearly full.",
+      "unknown": "This browser cannot report storage protection or available space.",
+      "bestEffort": "Browser storage has no extra protection.",
+      "quota": "A save failed because browser storage is full. The latest changes may be missing from a backup.",
+      "incomplete": "This full backup is incomplete because linked answers are missing or damaged. Export is blocked.",
+      "changed": "The case changed during export. No new full backup was downloaded.",
+      "backupFailed": "The full backup could not be checked or downloaded.",
+      "repair": "An evidence link still needs repair. It could not be resolved automatically.",
+      "reconciled": "Evidence links were recovered from committed revisions. The saved analysis was not changed.",
+      "checking": "The case and its linked answers are being checked.",
+      "downloaded": "The full backup download has started. This does not confirm that the file is saved.",
+      "limit": "Browser data can still be lost.",
+      "chooseCase": "Choose a case",
+      "checkCase": "Check the case again",
+      "exportBackup": "Export full backup",
+      "keepBackup": "If you have a backup file, keep it outside this browser.",
+      "wait": "Wait for the check to finish.",
+      "saveFile": "Save the downloaded file outside this browser."
+    },
     pairedBackup: {
       "title": "Full backup",
       "hint": "Save the case, all linked answers, and their links in one full backup file.",
