@@ -417,7 +417,10 @@ function caseErrorText(error) {
 async function writeCase(dossier, change) {
   const write = async (current) => {
     const next = await change(current);
-    return next === current ? current : DOSSIER_REPOSITORY.save(next, { expectedRevision: current.revision });
+    if (next === current) return current;
+    const saved = await DOSSIER_REPOSITORY.save(next, { expectedRevision: current.revision });
+    invalidatePairedExportPreflight();
+    return saved;
   };
   try {
     return await write(dossier);
@@ -506,6 +509,7 @@ async function saveCase() {
       if (!hasFraming(framing) && !completion.length) return;
       const created = await createDossier({ framing, completion });
       await DOSSIER_REPOSITORY.create(created);
+      invalidatePairedExportPreflight();
       if (shown !== caseShown) return;
       setCaseDossier(created);
       caseSeen = seenOf(created.framing, created.completion);
@@ -702,6 +706,7 @@ async function saveSourceChange(control, change, after, focusTarget, touched = "
       else {
         next = await change(await createDossier({ framing, completion }));
         await DOSSIER_REPOSITORY.create(next);
+        invalidatePairedExportPreflight();
         created = true;
       }
       if (shown !== caseShown) return;
@@ -8292,7 +8297,7 @@ async function renderStorageHealth({ request = false } = {}) {
 
 function noteWorkspaceSaved() {
   storageGuidanceSession.writeError = null;
-  renderStorageGuidance();
+  invalidatePairedExportPreflight();
 }
 
 function clearStorageRecovery({ workspaceId, dossierId } = {}) {
@@ -8303,11 +8308,13 @@ function clearStorageRecovery({ workspaceId, dossierId } = {}) {
       promotionRepairs.delete(key);
     }
   }
+  invalidatePairedExportPreflight();
 }
 
 function noteStorageFailure(error) {
   if (error?.code === "STORAGE_QUOTA_EXCEEDED" || error?.name === "QuotaExceededError") {
     storageGuidanceSession.writeError = { code: error.code, name: error.name };
+    storageGuidanceSession.exported = false;
     renderStorageGuidance();
   }
 }
@@ -9680,6 +9687,7 @@ async function renderWorkspaceList() {
         const id = button.dataset.workspaceRemoveDamaged;
         try {
           await WORKSPACE_REPOSITORY.remove(id);
+          clearStorageRecovery({ workspaceId: id });
           await RECOVERY_JOURNAL.discard(id);
           if (state.activeWorkspaceId === id) {
             state.activeWorkspaceId = null;
@@ -9895,6 +9903,7 @@ async function restoreCaseFile(file) {
   try {
     if (file.size > DOSSIER_FILE_LIMIT) throw new DossierError("DOSSIER_FILE_TOO_LARGE", "Case files must not exceed 28 MiB.");
     await DOSSIER_REPOSITORY.create(await readDossierFile(await file.text()));
+    invalidatePairedExportPreflight();
     setCaseListStatus("good", caseListText("restored"));
   } catch (error) {
     setCaseListStatus(error?.code === "DOSSIER_EXISTS" ? "warn" : "bad", caseFileMessage(error));
@@ -9904,6 +9913,19 @@ async function restoreCaseFile(file) {
 
 let pairedExportPreflightSeq = 0;
 let pairedExportBusy = false;
+
+// A check only describes the records as read, until the next write or idle redraw.
+function invalidatePairedExportPreflight() {
+  ++pairedExportPreflightSeq;
+  storageGuidanceSession.preflight = null;
+  storageGuidanceSession.exported = false;
+  storageGuidanceSession.busy = pairedExportBusy;
+  $("pairedBackupExport").disabled = true;
+  const select = $("pairedBackupCaseSelect");
+  setPairedMessage("pairedExportPreflight", "idle", select.value ? "selectedCase"
+    : select.options.length > 1 ? "chooseCase" : "noCases", { question: select.selectedOptions[0]?.textContent });
+  renderStorageGuidance();
+}
 
 function pairedText(key) {
   return String(t(`pairedBackup.${key}`) || "");
@@ -9998,7 +10020,6 @@ async function refreshPairedExportPreflight() {
 }
 
 function renderPairedBackupSection(dossiers) {
-  ++pairedExportPreflightSeq;
   $("pairedBackupTitle").textContent = pairedText("title");
   $("pairedBackupHint").textContent = pairedText("hint");
   $("pairedBackupCaseLabel").textContent = pairedText("selectCase");
@@ -10022,23 +10043,8 @@ function renderPairedBackupSection(dossiers) {
   $("pairedBackupCaseField").hidden = !verified.length;
   $("pairedBackupQuestion").hidden = !select.value;
   if (select.value) setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
-  if (!select.value) {
-    storageGuidanceSession.preflight = null;
-    storageGuidanceSession.exported = false;
-    setPairedMessage("pairedExportPreflight", "idle", verified.length ? "chooseCase" : "noCases");
-  } else {
-    const preflight = storageGuidanceSession.preflight;
-    if (preflight?.ok === false) showPairedExportFailure("pairedExportPreflight", preflight);
-    else if (preflight?.ok === true) {
-      const summary = preflight.summary;
-      setPairedMessage("pairedExportPreflight", "good", "exportReady", {
-        workspaces: summary.workspacesCount, links: summary.linksCount,
-        sources: summary.sourcesCount, excerpts: summary.excerptsCount,
-      });
-    } else setPairedMessage("pairedExportPreflight", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
-  }
-  $("pairedBackupExport").disabled = !select.value || pairedExportBusy || storageGuidanceSession.preflight?.ok !== true;
-  storageGuidanceSession.busy = pairedExportBusy;
+  if (!storageGuidanceSession.busy || select.value !== previous) invalidatePairedExportPreflight();
+  $("pairedBackupExport").disabled = true;
   renderStorageGuidance();
 }
 
@@ -10049,10 +10055,10 @@ async function exportSelectedPairedBackup() {
   pairedExportBusy = true;
   storageGuidanceSession.busy = true;
   storageGuidanceSession.exported = false;
-  renderStorageGuidance();
   ++pairedExportPreflightSeq;
   select.disabled = true;
   $("pairedBackupExport").disabled = true;
+  renderStorageGuidance();
   setPairedMessage("pairedBackupStatus", "idle", "checking");
   try {
     const result = await exportPairedBackup({ dossierId,
@@ -10070,10 +10076,10 @@ async function exportSelectedPairedBackup() {
   } finally {
     pairedExportBusy = false;
     storageGuidanceSession.busy = false;
-    renderStorageGuidance();
     select.disabled = false;
     // Selection/click checks are deliberate; ordinary dialog renders never validate every payload.
     $("pairedBackupExport").disabled = !select.value || storageGuidanceSession.preflight?.ok !== true;
+    renderStorageGuidance();
   }
 }
 
@@ -10895,8 +10901,8 @@ $("workspaceResetCurrent").onclick = async () => {
   try {
     const current = await WORKSPACE_REPOSITORY.get(state.activeWorkspaceId);
     if (current) await WORKSPACE_REPOSITORY.remove(current.workspace_id, { expectedRevision: current.repository_revision });
-    await RECOVERY_JOURNAL.discard(state.activeWorkspaceId);
     clearStorageRecovery({ workspaceId: state.activeWorkspaceId });
+    await RECOVERY_JOURNAL.discard(state.activeWorkspaceId);
     for (const [lens, kept] of Object.entries(keptResults)) {
       if (kept.workspaceId === state.activeWorkspaceId) delete keptResults[lens];
     }
@@ -10936,6 +10942,7 @@ $("workspaceResetAll").onclick = async () => {
   button.disabled = true;
   try {
     await WORKSPACE_REPOSITORY.clear();
+    clearStorageRecovery();
     await RECOVERY_JOURNAL.clear();
     // Emptied first, so no save still waiting writes a dossier after the clear.
     showCase(null);
