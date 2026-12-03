@@ -3,4 +3,6 @@
 pre-push:
   jobs:
     - name: kernel gate
-      run: npm run test:ci:no-browser
+      # git hands hooks GIT_DIR and friends; tests that run `git init` in a
+      # fixture would then rewrite this repository (core.bare=true).
+      run: unset $(git rev-parse --local-env-vars) && npm run test:ci:no-browser
