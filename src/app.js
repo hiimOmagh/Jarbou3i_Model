@@ -8280,6 +8280,7 @@ function renderStorageGuidance() {
 
 async function renderStorageHealth({ request = false } = {}) {
   const health = request ? await requestStoragePersistence() : await inspectStorageHealth();
+  $("storageHealth").dataset.state = health.state;
   // Reopening the dialog does not erase the browser's denied request.
   storageGuidanceSession.health = { ...health,
     persistenceRequest: health.persistenceRequest || storageGuidanceSession.health.persistenceRequest };
