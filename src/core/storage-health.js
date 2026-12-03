@@ -41,10 +41,10 @@ export async function requestStoragePersistence(storageManager = globalThis.navi
 }
 
 /** Read-only guidance. Only a successful paired preflight can offer full export. */
-export function decideStorageGuidance({ health = {}, writeError, preflight, recovery, hasCases = false, busy = false, exported = false } = {}) {
+export function decideStorageGuidance({ health = {}, writeError, preflight, recovery, hasCases = false, selectedCase = false, busy = false, exported = false } = {}) {
   let action = "keepBackup";
   if (hasCases) { // guard: has-cases
-    action = "chooseCase";
+    action = selectedCase ? "checkCase" : "chooseCase";
     if (preflight?.ok === true) { // guard: ready
       action = "exportBackup";
     }
@@ -60,11 +60,11 @@ export function decideStorageGuidance({ health = {}, writeError, preflight, reco
     if (recovery?.repairs?.length) return result("repair", "keepBackup");
     return result(preflight.code === "PAIRED_BACKUP_CHANGED_DURING_EXPORT" ? "changed" : "backupFailed", "checkCase");
   }
-  if (writeError?.code === "STORAGE_QUOTA_EXCEEDED" || writeError?.name === "QuotaExceededError") { // guard: quota
-    return result("quota");
-  }
   if (exported) { // guard: exported
     return result("downloaded", "saveFile");
+  }
+  if (writeError?.code === "STORAGE_QUOTA_EXCEEDED" || writeError?.name === "QuotaExceededError") { // guard: quota
+    return result("quota");
   }
   if (recovery?.repairs?.length) { // guard: repair
     return result("repair");
@@ -72,7 +72,7 @@ export function decideStorageGuidance({ health = {}, writeError, preflight, reco
   if (recovery?.reconciled > 0) { // guard: reconciled
     return result("reconciled");
   }
-  if (health.persistenceRequest === "denied") { // guard: denied
+  if (health.persistenceRequest === "denied" && health.persisted !== true) { // guard: denied
     return result("denied");
   }
   if (["pressure", "critical"].includes(health.state)) return result("pressure");

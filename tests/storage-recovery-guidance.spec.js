@@ -44,7 +44,7 @@ async function seed(page, mode = 'ready') {
       }
       if (mode !== 'missing') await wr.create(workspace);
       await dr.create(dossier);
-      return { dossierId: dossier.dossier_id, workspaceId: workspace.workspace_id };
+      return { dossierId: dossier.dossier_id, workspaceId: workspace.workspace_id, dossier, workspace };
     } finally { dr.close(); wr.close(); }
   }, { sample, mode });
 }
@@ -60,6 +60,8 @@ for (const lang of ['En', 'Ar', 'Fr']) {
     await page.locator('#workspaceProtectStorage').click();
     const guidance = page.locator('#storageGuidance');
     await expect(guidance).toHaveAttribute('data-state', 'denied');
+    await expect(page.locator('#storageHealth')).toHaveAttribute('data-tone', 'warn');
+    expect(await page.locator('#storageGuidanceAction').evaluate(el => Boolean(el.closest('[role=status], [aria-live]')))).toBe(false);
     await expect(guidance).toHaveAttribute('data-action', 'chooseCase');
     await page.locator('#storageGuidanceAction').click();
     await expect(page.locator('#pairedBackupCaseSelect')).toBeFocused();
@@ -71,6 +73,7 @@ for (const lang of ['En', 'Ar', 'Fr']) {
     await expect(guidance).toHaveAttribute('data-state', 'downloaded');
     await expect(guidance).toHaveAttribute('data-action', 'saveFile');
     await expect(page.locator('#storageGuidanceAction')).toBeHidden();
+    await expect.poll(() => page.locator('#workspaceDialog').evaluate(el => el.contains(document.activeElement))).toBe(true);
     await expect(page.locator('#pairedBackupSection input[type=file]')).toHaveCount(0);
   });
 }
@@ -93,6 +96,8 @@ test('quota failure remains actionable when the saved-work dialog is opened', as
   const pending = page.waitForEvent('download');
   await page.locator('#storageGuidanceAction').click();
   expect((await pending).suggestedFilename()).toContain('-full-backup.json');
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'downloaded');
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', 'saveFile');
 });
 
 test('incomplete backup identifies missing answers and gives a non-destructive next action', async ({ page }) => {
@@ -141,6 +146,7 @@ for (const mode of ['repair', 'reconciled']) {
     await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveAttribute('aria-current', 'true');
     await selectCase(page, seeded.dossierId);
     await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', mode);
+    if (mode === 'repair') await expect(page.locator('#storageHealth')).toHaveAttribute('data-tone', 'warn');
     await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', mode === 'repair' ? 'keepBackup' : 'exportBackup');
     await expect(page.locator('#pairedBackupExport')).toBeEnabled({ enabled: mode !== 'repair' });
     await page.locator('#pairedBackupCaseSelect').selectOption('');
@@ -175,4 +181,148 @@ test('a successful workspace save clears the previous quota failure', async ({ p
   await page.locator('#workspaceSaveState').click();
   await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'bestEffort');
   await expect(page.locator('#storageHealth')).toHaveAttribute('data-tone', 'ok');
+});
+
+for (const mode of ['missing', 'read-failed']) {
+  test(`${mode}: reopening and redrawing keep a failed preflight blocked`, async ({ page }) => {
+    const seeded = await seed(page, mode);
+    if (mode === 'read-failed') await page.evaluate(() => {
+      const get = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (...args) {
+        if (this.name === 'dossiers') {
+          IDBObjectStore.prototype.get = get;
+          throw new Error('Read failed');
+        }
+        return get.apply(this, args);
+      };
+    });
+    await page.locator('#workspaceSaveState').click();
+    await selectCase(page, seeded.dossierId);
+    await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', mode === 'missing' ? 'incomplete' : 'backupFailed');
+    for (let redraw = 0; redraw < 2; redraw++) {
+      await page.locator('#workspaceClose').click();
+      if (redraw) await page.locator('#langFr').click();
+      await page.locator('#workspaceSaveState').click();
+      await expect(page.locator('#pairedBackupCaseSelect')).toHaveValue(seeded.dossierId);
+      await expect(page.locator('#pairedBackupExport')).toBeDisabled();
+      await expect(page.locator('#storageGuidance')).not.toHaveAttribute('data-action', 'chooseCase');
+      await expect(page.locator('#pairedExportPreflight')).toHaveAttribute('data-tone', 'crit');
+    }
+  });
+}
+
+test('unknown browser protection is presented with a neutral tone', async ({ page }) => {
+  await page.evaluate(() => { Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined }); });
+  await page.locator('#workspaceSaveState').click();
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'unknown');
+  await expect(page.locator('#storageHealth')).toHaveAttribute('data-tone', 'idle');
+});
+
+for (const action of ['workspaceResetCurrent', 'workspaceResetAll', 'removeCase']) {
+  test(`${action}: removal clears quota and promotion recovery observations`, async ({ page }) => {
+    const seeded = await seed(page, 'repair');
+    await page.locator('#workspaceSaveState').click();
+    await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+    await selectCase(page, seeded.dossierId);
+    await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'repair');
+    await selectCase(page, '');
+    await page.locator('#workspaceClose').click();
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'workspaces') throw new DOMException('Storage full', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+      window.restoreWorkspacePut = () => { IDBObjectStore.prototype.put = put; };
+    });
+    await openSetup(page);
+    await page.locator('#loadSampleBtn').click();
+    await expect(page.locator('#workspaceSaveState')).toHaveAttribute('data-state', 'error');
+    await page.locator('#workspaceSaveState').click();
+    await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'quota');
+    await page.evaluate(() => window.restoreWorkspacePut());
+    if (action === 'workspaceResetCurrent') {
+      const open = page.locator(`[data-workspace-open="${seeded.workspaceId}"]`);
+      await open.click();
+      await expect(page.locator('#workspaceResetCurrent')).toBeEnabled();
+    }
+    const button = action === 'removeCase' ? page.locator(`[data-case-remove="${seeded.dossierId}"]`) : page.locator(`#${action}`);
+    await button.click();
+    await button.click();
+    if (action === 'removeCase') await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveCount(0);
+    else await expect(page.locator(`[data-workspace-row="${seeded.workspaceId}"]`)).toHaveCount(0);
+    await expect(page.locator('#storageGuidance')).not.toHaveAttribute('data-state', 'quota');
+    await page.locator('#workspaceClose').click();
+    // Restore the same records without opening them: deleted-session observations must not return.
+    await page.evaluate(async ({ action, seeded }) => {
+      const d = await import('./src/core/research-dossier.js');
+      const s = await import('./src/core/workspace-storage.js');
+      const dr = d.createDossierRepository({ backend: d.createIndexedDbDossierBackend() });
+      const wr = s.createWorkspaceRepository({ backend: s.createIndexedDbWorkspaceBackend() });
+      try {
+        if (action !== 'removeCase') await wr.create(seeded.workspace);
+        if (action !== 'workspaceResetCurrent') await dr.create(seeded.dossier);
+      } finally { dr.close(); wr.close(); }
+    }, { action, seeded });
+    await page.locator('#workspaceSaveState').click();
+    await selectCase(page, seeded.dossierId);
+    await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', 'checkCase');
+    await expect(page.locator('#storageGuidance')).not.toHaveAttribute('data-state', 'repair');
+  });
+}
+
+test('export guidance keeps keyboard focus inside the saved-work dialog', async ({ page }) => {
+  const seeded = await seed(page);
+  await page.locator('#workspaceSaveState').click();
+  await selectCase(page, seeded.dossierId);
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', 'exportBackup');
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...args) => {
+      crypto.subtle.digest = digest;
+      await new Promise(resolve => { window.releaseExport = resolve; });
+      return digest(...args);
+    };
+  });
+  const pending = page.waitForEvent('download');
+  await page.locator('#storageGuidanceAction').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'checking');
+  await expect.poll(() => page.locator('#workspaceDialog').evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.waitForFunction(() => typeof window.releaseExport === 'function');
+  await page.evaluate(() => window.releaseExport());
+  await pending;
+  await expect(page.locator('#storageGuidanceAction')).toBeHidden();
+  await expect.poll(() => page.locator('#workspaceDialog').evaluate(el => el.contains(document.activeElement))).toBe(true);
+});
+
+test('French guidance uses the same dossier terminology as the backup picker', async ({ page }) => {
+  await seed(page);
+  await page.locator('#langFr').click();
+  await page.locator('#workspaceSaveState').click();
+  await expect(page.locator('#storageGuidanceAction')).toContainText(/dossier/i);
+});
+
+test('redrawing during preflight requires checking the selected case again', async ({ page }) => {
+  const seeded = await seed(page);
+  await page.locator('#workspaceSaveState').click();
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...args) => {
+      crypto.subtle.digest = digest;
+      await new Promise(resolve => { window.releasePreflight = resolve; });
+      return digest(...args);
+    };
+  });
+  await selectCase(page, seeded.dossierId);
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-state', 'checking');
+  await page.waitForFunction(() => typeof window.releasePreflight === 'function');
+  await page.locator('#workspaceClose').click();
+  await page.locator('#workspaceSaveState').click();
+  await expect(page.locator('#pairedBackupCaseSelect')).toHaveValue(seeded.dossierId);
+  await expect(page.locator('#pairedBackupExport')).toBeDisabled();
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', 'checkCase');
+  await page.evaluate(() => window.releasePreflight());
+  await page.locator('#storageGuidanceAction').click();
+  await expect(page.locator('#pairedBackupExport')).toBeEnabled();
 });

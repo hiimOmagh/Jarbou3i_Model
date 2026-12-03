@@ -8264,11 +8264,12 @@ function renderStorageGuidance() {
     reconciled: caseRecovery.reduce((sum, entry) => sum + entry.reconciled, 0),
   };
   const guidance = decideStorageGuidance({ ...storageGuidanceSession, recovery,
-    hasCases: select.options.length > 1 });
+    hasCases: select.options.length > 1, selectedCase: Boolean(select.value) });
   target.dataset.state = guidance.state;
   target.dataset.action = guidance.action;
-  $("storageHealth").dataset.tone = ["pressure", "quota"].includes(guidance.state) ? "warn"
-    : ["incomplete", "backupFailed", "changed"].includes(guidance.state) ? "crit" : "ok";
+  $("storageHealth").dataset.tone = ["pressure", "quota", "repair", "denied"].includes(guidance.state) ? "warn"
+    : ["incomplete", "backupFailed", "changed"].includes(guidance.state) ? "crit"
+      : ["unknown", "checking"].includes(guidance.state) ? "idle" : "ok";
   $("storageHealth").textContent = `${t(`storageGuidance.${guidance.state}`)} ${t("storageGuidance.limit")}`;
   const button = $("storageGuidanceAction");
   const clickable = ["chooseCase", "checkCase", "exportBackup"].includes(guidance.action);
@@ -8276,6 +8277,7 @@ function renderStorageGuidance() {
   button.textContent = t(`storageGuidance.${guidance.action}`);
   $("storageGuidanceNext").hidden = clickable;
   $("storageGuidanceNext").textContent = clickable ? "" : t(`storageGuidance.${guidance.action}`);
+  keepDialogFocus($("workspaceDialog"));
 }
 
 async function renderStorageHealth({ request = false } = {}) {
@@ -8291,6 +8293,16 @@ async function renderStorageHealth({ request = false } = {}) {
 function noteWorkspaceSaved() {
   storageGuidanceSession.writeError = null;
   renderStorageGuidance();
+}
+
+function clearStorageRecovery({ workspaceId, dossierId } = {}) {
+  storageGuidanceSession.writeError = null;
+  for (const [key, entry] of promotionRecovery) {
+    if ((!workspaceId && !dossierId) || entry.workspaceId === workspaceId || entry.dossierId === dossierId) {
+      promotionRecovery.delete(key);
+      promotionRepairs.delete(key);
+    }
+  }
 }
 
 function noteStorageFailure(error) {
@@ -9620,7 +9632,7 @@ async function reconcileStoredPromotions(workspace, dossier) {
   });
   await caseWrites;
   promotionRepairs.set(key, repairs);
-  promotionRecovery.set(key, { dossierId: dossier.dossier_id, repairs, reconciled });
+  promotionRecovery.set(key, { workspaceId: workspace.workspace_id, dossierId: dossier.dossier_id, repairs, reconciled });
   renderStorageGuidance();
   return saved;
 }
@@ -9870,6 +9882,7 @@ async function removeCase(button) {
     }
     await caseWrites;
     await DOSSIER_REPOSITORY.delete(id);
+    clearStorageRecovery({ dossierId: id });
     setCaseListStatus("good", caseListText("removed"));
   } catch (error) {
     setCaseListStatus("bad", workspaceFailureMessage(error));
@@ -10009,10 +10022,22 @@ function renderPairedBackupSection(dossiers) {
   $("pairedBackupCaseField").hidden = !verified.length;
   $("pairedBackupQuestion").hidden = !select.value;
   if (select.value) setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
-  $("pairedBackupExport").disabled = !select.value || pairedExportBusy;
-  setPairedMessage("pairedExportPreflight", "idle", verified.length ? "chooseCase" : "noCases");
-  storageGuidanceSession.preflight = null;
-  storageGuidanceSession.exported = false;
+  if (!select.value) {
+    storageGuidanceSession.preflight = null;
+    storageGuidanceSession.exported = false;
+    setPairedMessage("pairedExportPreflight", "idle", verified.length ? "chooseCase" : "noCases");
+  } else {
+    const preflight = storageGuidanceSession.preflight;
+    if (preflight?.ok === false) showPairedExportFailure("pairedExportPreflight", preflight);
+    else if (preflight?.ok === true) {
+      const summary = preflight.summary;
+      setPairedMessage("pairedExportPreflight", "good", "exportReady", {
+        workspaces: summary.workspacesCount, links: summary.linksCount,
+        sources: summary.sourcesCount, excerpts: summary.excerptsCount,
+      });
+    } else setPairedMessage("pairedExportPreflight", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
+  }
+  $("pairedBackupExport").disabled = !select.value || pairedExportBusy || storageGuidanceSession.preflight?.ok !== true;
   storageGuidanceSession.busy = pairedExportBusy;
   renderStorageGuidance();
 }
@@ -10035,7 +10060,7 @@ async function exportSelectedPairedBackup() {
       validatePayload: validatePairedPayload });
     download(`${safeFileSlug(result.summary.question, "research-case")}-full-backup.json`,
       `${JSON.stringify(result.archive, null, 2)}\n`, "application/json");
-    storageGuidanceSession.preflight = { ok: true };
+    storageGuidanceSession.preflight = { ok: true, summary: result.summary };
     storageGuidanceSession.exported = true;
     setPairedMessage("pairedBackupStatus", "good", "exported", {
       workspaces: result.summary.workspacesCount, links: result.summary.linksCount,
@@ -10048,7 +10073,7 @@ async function exportSelectedPairedBackup() {
     renderStorageGuidance();
     select.disabled = false;
     // Selection/click checks are deliberate; ordinary dialog renders never validate every payload.
-    $("pairedBackupExport").disabled = !select.value;
+    $("pairedBackupExport").disabled = !select.value || storageGuidanceSession.preflight?.ok !== true;
   }
 }
 
@@ -10085,7 +10110,7 @@ async function openWorkspaceDialog(invoker = document.activeElement) {
 // instead of falling behind the dialog.
 function keepDialogFocus(dialog, control = null) {
   const active = document.activeElement;
-  if (!dialog.parentElement.classList.contains("show") || (dialog.contains(active) && !active.disabled)) return;
+  if (!dialog.parentElement.classList.contains("show") || (dialog.contains(active) && !active.disabled && active.getClientRects().length)) return;
   (control?.isConnected && !control.disabled ? control : dialog).focus();
 }
 
@@ -10871,6 +10896,7 @@ $("workspaceResetCurrent").onclick = async () => {
     const current = await WORKSPACE_REPOSITORY.get(state.activeWorkspaceId);
     if (current) await WORKSPACE_REPOSITORY.remove(current.workspace_id, { expectedRevision: current.repository_revision });
     await RECOVERY_JOURNAL.discard(state.activeWorkspaceId);
+    clearStorageRecovery({ workspaceId: state.activeWorkspaceId });
     for (const [lens, kept] of Object.entries(keptResults)) {
       if (kept.workspaceId === state.activeWorkspaceId) delete keptResults[lens];
     }
@@ -10915,6 +10941,7 @@ $("workspaceResetAll").onclick = async () => {
     showCase(null);
     await caseWrites;
     await DOSSIER_REPOSITORY.clear();
+    clearStorageRecovery();
     tripKept = false;
     for (const lens of Object.keys(keptResults)) delete keptResults[lens];
     for (const lens of Object.keys(keptIntakes)) delete keptIntakes[lens];
