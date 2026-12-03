@@ -48,7 +48,7 @@ async function seed(page, mode = 'ready') {
     } finally { dr.close(); wr.close(); }
   }, { sample, mode });
 }
-// Opening ends by redrawing the backup section, which drops any check made before it.
+// The case list is drawn last, so this waits for the whole open.
 async function openStored(page, seeded) {
   await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
   await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveAttribute('aria-current', 'true');
@@ -222,6 +222,32 @@ for (const mode of ['missing', 'read-failed']) {
   });
 }
 
+test('a check finished while an open is still redrawing survives the redraw', async ({ page }) => {
+  const seeded = await seed(page);
+  await page.locator('#workspaceSaveState').click();
+  await expect(page.locator('#workspaceBackdrop')).toHaveClass(/show/);
+  // Hold the open's redraw between its workspace list and its case list.
+  await page.evaluate(() => {
+    new MutationObserver((records, observer) => {
+      observer.disconnect();
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = async (...args) => {
+        crypto.subtle.digest = digest;
+        await new Promise(resolve => { window.releaseRedraw = resolve; });
+        return digest(...args);
+      };
+    }).observe(document.getElementById('workspaceList'), { childList: true });
+  });
+  await page.locator(`[data-workspace-open="${seeded.workspaceId}"]`).click();
+  await page.waitForFunction(() => typeof window.releaseRedraw === 'function');
+  await selectCase(page, seeded.dossierId);
+  await expect(page.locator('#pairedBackupExport')).toBeEnabled();
+  await page.evaluate(() => window.releaseRedraw());
+  await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#pairedBackupExport')).toBeEnabled();
+  await expect(page.locator('#storageGuidance')).toHaveAttribute('data-action', 'exportBackup');
+});
+
 test('removing a linked workspace invalidates a successful preflight', async ({ page }) => {
   const seeded = await seed(page);
   await page.locator('#workspaceSaveState').click();
@@ -349,6 +375,8 @@ for (const action of ['workspaceResetCurrent', 'workspaceResetAll', 'removeCase'
     if (action === 'removeCase') await expect(page.locator(`[data-case-row="${seeded.dossierId}"]`)).toHaveCount(0);
     else await expect(page.locator(`[data-workspace-row="${seeded.workspaceId}"]`)).toHaveCount(0);
     await expect(page.locator('#storageGuidance')).not.toHaveAttribute('data-state', 'quota');
+    // A reset announces itself after its last read; records written back earlier could be read by it.
+    if (action !== 'removeCase') await expect(page.locator('#workspaceStatus')).toHaveText(action === 'workspaceResetAll' ? /were removed/ : /workspace was removed/);
     await page.locator('#workspaceClose').click();
     // Restore the same records without opening them: deleted-session observations must not return.
     await page.evaluate(async ({ action, seeded }) => {

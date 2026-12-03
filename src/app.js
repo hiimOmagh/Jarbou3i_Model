@@ -9914,7 +9914,7 @@ async function restoreCaseFile(file) {
 let pairedExportPreflightSeq = 0;
 let pairedExportBusy = false;
 
-// A check only describes the records as read, until the next write or idle redraw.
+// A check only describes the records as read, until the next write or reopen.
 function invalidatePairedExportPreflight() {
   ++pairedExportPreflightSeq;
   storageGuidanceSession.preflight = null;
@@ -10043,8 +10043,11 @@ function renderPairedBackupSection(dossiers) {
   $("pairedBackupCaseField").hidden = !verified.length;
   $("pairedBackupQuestion").hidden = !select.value;
   if (select.value) setPairedMessage("pairedBackupQuestion", "idle", "selectedCase", { question: select.selectedOptions[0].textContent });
-  if (!storageGuidanceSession.busy || select.value !== previous) invalidatePairedExportPreflight();
-  $("pairedBackupExport").disabled = true;
+  // Writes drop a check themselves, so a redraw keeps one that is running or done:
+  // it may have been asked for while this redraw was still on its way.
+  const { busy, preflight } = storageGuidanceSession;
+  if (select.value !== previous || (!busy && !preflight)) invalidatePairedExportPreflight();
+  $("pairedBackupExport").disabled = pairedExportBusy || storageGuidanceSession.preflight?.ok !== true;
   renderStorageGuidance();
 }
 
@@ -10103,6 +10106,8 @@ async function openWorkspaceDialog(invoker = document.activeElement) {
   if (state.workspaceSaveState !== "error") setWorkspaceStatus("good", workspaceText("ready"));
   await refreshWorkspaceLife();
   await renderWorkspaceList();
+  // Another tab may have written since the dialog was last open.
+  if (!storageGuidanceSession.busy) invalidatePairedExportPreflight();
   await renderStorageHealth();
   // Shown only once current, so a click never lands on a button about to move.
   openDialogBoundary($("workspaceBackdrop"));
