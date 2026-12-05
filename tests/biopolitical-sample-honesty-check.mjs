@@ -1,12 +1,11 @@
 import fs from "node:fs";
-import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const window = {};
 window.window = window;
-const context = vm.createContext({ window, console, URL });
+globalThis.window = window;
 for (const file of ["biopolitics-schema-validator", "biopolitics-sample-i18n", "biopolitics", "biopolitics-integrity", "biopolitics-graph", "report-theme", "biopolitical-report"]) {
-  vm.runInContext(fs.readFileSync(`src/${file}.js`, "utf8"), context);
+  await import(`../src/${file}.js`);
 }
 const bio = window.Jarbou3iBiopolitics;
 const markers = { en: "Illustrative example", ar: "مثال توضيحي", fr: "Exemple illustratif" };

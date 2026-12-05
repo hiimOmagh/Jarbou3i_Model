@@ -54,7 +54,8 @@ console.log('PASS accepted completion retains pending boundary; a different repl
 
 const promptContext = vm.createContext({ console });
 promptContext.window = promptContext;
-vm.runInContext(readFileSync('src/ai-interchange.js', 'utf8'), promptContext);
+globalThis.window = promptContext;
+await import('../src/ai-interchange.js');
 vm.runInContext(src.slice(src.indexOf('function buildSchema('), src.indexOf('function sentPromptSources(')), promptContext);
 promptContext.AI_INTERCHANGE = promptContext.Jarbou3iAiInterchange;
 const informal = /(?<![\p{L}])(?:tu|te|ton|ta|tes|toi|ajoute|suis|priorise|rédige|garde|retourne|utilise|sépare|écris|nomme|dis|invente|conserve|inclue|audite|montre|cherche|marque)(?![\p{L}])|\. Analyse |(?<![\p{L}])place-le(?![\p{L}])/iu;

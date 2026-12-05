@@ -1,5 +1,5 @@
 /* Jarbou3i Model — Biopolitical Analysis Contract v2.1.0 */
-(function attachBiopoliticalEngine(root) {
+export const biopolitics = (function attachBiopoliticalEngine(root) {
   "use strict";
 
   const SCHEMA_VERSION = "2.1.0";
@@ -4803,7 +4803,7 @@ ${schema}${interchangeGuide}`;
     ];
   }
 
-  root.Jarbou3iBiopolitics = Object.freeze({
+  return root.Jarbou3iBiopolitics = Object.freeze({
     SCHEMA_VERSION,
     LEGACY_SCHEMA_VERSION,
     DRAFT_SCHEMA_VERSION,
@@ -4843,4 +4843,4 @@ ${schema}${interchangeGuide}`;
     health,
     conclusionRecords,
   });
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

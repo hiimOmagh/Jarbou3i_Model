@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import vm from "node:vm";
 
 const fail = (message) => {
   console.error(`Biopolitical v2 contract check failed: ${message}`);
@@ -9,14 +8,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 const window = {};
 window.window = window;
-const context = vm.createContext({ window });
+globalThis.window = window;
 for (const file of [
   "src/biopolitics-sample-i18n.js",
   "src/biopolitics.js",
 ]) {
-  new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(
-    context,
-  );
+  await import(`../${file}`);
 }
 const bio = window.Jarbou3iBiopolitics;
 

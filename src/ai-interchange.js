@@ -1,4 +1,6 @@
 /* Jarbou3i Model — AI Interchange Contract v1 and deterministic compiler */
+import { biopolitics } from "./biopolitics.js";
+
 (function attachAiInterchange(root) {
   "use strict";
 
@@ -334,7 +336,7 @@
     const collection = (path, value) => normalizeCollection(value, path, audit);
     const source = restoreMisplacedMembers(object(raw), audit);
     const top = knownObject(source, TOP_LEVEL_KEYS, "", audit);
-    const BIO = root.Jarbou3iBiopolitics;
+    const BIO = biopolitics;
     const captureLevels = BIO?.CAPTURE_LEVELS || [
       "body",
       "mind",
@@ -815,7 +817,7 @@
   }
 
   function buildTemplate(lang = "en", mode = "focused", evidenceAccess = "web") {
-    const BIO = root.Jarbou3iBiopolitics;
+    const BIO = biopolitics;
     const keyed = (keys, value) =>
       Object.fromEntries(keys.map((key) => [key, clone(value)]));
     const template = {

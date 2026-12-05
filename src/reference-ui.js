@@ -1,4 +1,6 @@
 /* Jarbou3i Model — accessible, cross-lens inspection UI */
+import { biopolitics } from "./biopolitics.js";
+
 (function attachReferenceUi(root) {
   "use strict";
 
@@ -135,7 +137,7 @@
   // drawer's own names, then the Biopolitical lens's names for its codes.
   const codeLabel = (value, locale = lang) => {
     const token = String(value || "");
-    const bio = root.Jarbou3iBiopolitics;
+    const bio = biopolitics;
     const pillar = token && bio?.ui?.(locale, `pillars.${token}`);
     if (Array.isArray(pillar)) return pillar[0];
     if (CODE_LABELS[locale]?.[token]) return CODE_LABELS[locale][token];
@@ -321,7 +323,7 @@
     const missingNote = missing.length
       ? `<p class="j-note" data-tone="idle" data-inspection-missing>${escapeHtml(`${copy.unavailable}${lang === "fr" ? " :" : ":"} ${missing.join(" · ")}`)}</p>`
       : "";
-    rootElement.querySelector("#referenceInspectorBody").innerHTML = `${inspection.summary && inspection.summary !== inspection.label ? `<p class="j-insp-summary">${escapeHtml(root.Jarbou3iBiopolitics?.displayCode?.(lang, inspection.summary) ?? inspection.summary)}</p>` : ""}${identity}${missingNote}${parts.map(([, html]) => html).join("")}${auditHtml(inspection, copy)}${occurrencesHtml(inspection, copy)}`;
+    rootElement.querySelector("#referenceInspectorBody").innerHTML = `${inspection.summary && inspection.summary !== inspection.label ? `<p class="j-insp-summary">${escapeHtml(biopolitics.displayCode?.(lang, inspection.summary) ?? inspection.summary)}</p>` : ""}${identity}${missingNote}${parts.map(([, html]) => html).join("")}${auditHtml(inspection, copy)}${occurrencesHtml(inspection, copy)}`;
     const openButton = rootElement.querySelector("#referenceOpenRecord");
     openButton.textContent = copy.open;
     openButton.dataset.referenceOpenRecord = node.id;

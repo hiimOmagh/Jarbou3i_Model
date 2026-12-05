@@ -1,5 +1,9 @@
 /* Jarbou3i Model — auditable, content-preserving contract-shape repair */
-(function attachContractRepair(root) {
+import { biopolitics } from "./biopolitics.js";
+import { biopoliticsIntegrity } from "./biopolitics-integrity.js";
+import { biopoliticsSchemaValidators } from "./biopolitics-schema-validator.js";
+
+export const contractRepair = (function attachContractRepair(root) {
   "use strict";
 
   const CONFIDENCE = new Set(["high", "medium", "low"]);
@@ -23,7 +27,7 @@
     value,
     repairs,
     quarantine,
-    validate = root.Jarbou3iBiopoliticsSchemaValidators?.canonical,
+    validate = biopoliticsSchemaValidators.canonical,
   ) {
     if (typeof validate !== "function") return;
     for (let pass = 0; pass < 64; pass += 1) {
@@ -325,8 +329,8 @@
   // satisfies the contract, otherwise a reviewable draft whose remaining
   // diagnostics are listed for completion. Publication gates are unchanged.
   function salvageBiopolitical(candidate, options = {}) {
-    const validators = root.Jarbou3iBiopoliticsSchemaValidators;
-    const integrity = root.Jarbou3iBiopoliticsIntegrity;
+    const validators = biopoliticsSchemaValidators;
+    const integrity = biopoliticsIntegrity;
     const interchange = root.Jarbou3iAiInterchange;
     const repairs = [];
     const quarantine = [];
@@ -356,7 +360,7 @@
     // prompt into the full repair prompt.
     const listed = new Set(diagnostics.map((item) => `${item.path} ${item.message}`));
     try {
-      const normalized = root.Jarbou3iBiopolitics.normalize(draft);
+      const normalized = biopolitics.normalize(draft);
       const semantic = integrity.semanticValidate({ ...normalized, contract_status: "canonical" });
       for (const error of semantic.errors) {
         const fillable =
@@ -473,7 +477,7 @@
     };
   }
 
-  root.Jarbou3iContractRepair = Object.freeze({
+  return root.Jarbou3iContractRepair = Object.freeze({
     languageCode,
     detectLanguage,
     foreignTextPaths,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { interchangeFrom } from "./helpers/bio-interchange.mjs";
 
 // Import the consumer first: no app bootstrap or validator preloading is required.
 const integrity = await import("../src/strategic-integrity.js");
@@ -62,3 +63,67 @@ try {
   globalThis.Jarbou3iStrategicSchemaValidators = saved;
 }
 console.log("Validator loading: eager first-use/parity AR/EN/FR, shared error identity, deleted/poisoned globals PASS; 3/3 lookup mutations rejected.");
+
+// Biopolitical consumers also load eagerly, without an app or window bootstrap.
+const { biopoliticsIntegrity } = await import("../src/biopolitics-integrity.js");
+assert.ok(biopoliticsIntegrity, "Biopolitical integrity must expose an eager ESM API");
+const { biopolitics } = await import("../src/biopolitics.js");
+const { biopoliticsSchemaValidators } = await import("../src/biopolitics-schema-validator.js");
+const { contractRepair } = await import("../src/contract-repair.js");
+await import("../src/biopolitics-sample-i18n.js");
+await import("../src/ai-interchange.js");
+const interchange = globalThis.Jarbou3iAiInterchange;
+const bioGlobals = {
+  Jarbou3iBiopolitics: biopolitics,
+  Jarbou3iBiopoliticsIntegrity: biopoliticsIntegrity,
+  Jarbou3iBiopoliticsSchemaValidators: biopoliticsSchemaValidators,
+  Jarbou3iContractRepair: contractRepair,
+};
+for (const [name, api] of Object.entries(bioGlobals)) {
+  assert.equal(globalThis[name], api, `${name}: legacy and ESM share identity`);
+  assert.ok(Object.isFrozen(api));
+}
+const bioCases = [];
+for (const lang of ["ar", "en", "fr"]) {
+  const valid = JSON.parse(fs.readFileSync(new URL(`../fixtures/sample-analysis-bio-${lang}.json`, import.meta.url), "utf8"));
+  assert.equal(biopoliticsIntegrity.validateImport(valid).ok, true, `${lang} Biopolitical first use`);
+  const invalid = structuredClone(valid);
+  invalid.subject.extra = "Keep this quarantined text";
+  const generated = globalThis.Jarbou3iAiInterchange.asReviewableDraft(valid);
+  const migrated = structuredClone(generated);
+  migrated.analysis_contract = biopolitics.DRAFT_CONTRACT;
+  migrated.contract_status = "migrated_draft";
+  migrated.migration.adapter = "legacy-six-layer-to-biopolitical-draft-v1";
+  assert.equal(biopoliticsIntegrity.validateImport(generated).state, "generated_draft");
+  assert.equal(biopoliticsIntegrity.validateImport(migrated).state, "migrated_draft");
+  assert.equal(biopoliticsIntegrity.validateImport(generated).ok, true);
+  assert.equal(biopoliticsIntegrity.validateImport(migrated).ok, true);
+  bioCases.push(valid, invalid, generated, migrated, {}, null);
+}
+const inspect = value => ({
+  validation: biopoliticsIntegrity.validateImport(value),
+  repair: contractRepair.repairBiopolitical(value),
+});
+const bioExpected = bioCases.map(inspect);
+const salvageInputs = [structuredClone(bioCases[1]), structuredClone(bioCases[0])];
+salvageInputs[1].subject = {};
+const salvageExpected = salvageInputs.map(value => contractRepair.salvageBiopolitical(value));
+assert.equal(salvageExpected[1].validation.state, "generated_draft");
+const lensCalls = () => ["ar", "en", "fr"].map((lang, i) => ({
+  template: interchange.buildTemplate(lang, "research", "none"),
+  compiled: interchange.compile(interchangeFrom(bioCases[i * 6]), { generatedAt: bioCases[i * 6].generated_at }),
+}));
+const lensExpected = lensCalls();
+biopoliticsSchemaValidators.canonical({});
+assert.equal(globalThis.Jarbou3iBiopoliticsSchemaValidators.canonical.errors, biopoliticsSchemaValidators.canonical.errors);
+try {
+  for (const replacement of [undefined, new Proxy({}, { get() { throw new Error("poisoned legacy Biopolitical global"); } })]) {
+    for (const name of Object.keys(bioGlobals)) globalThis[name] = replacement;
+    for (const [i, value] of bioCases.entries()) assert.deepEqual(inspect(value), bioExpected[i], `Biopolitical parity case ${i} ignores legacy globals`);
+    for (const [i, value] of salvageInputs.entries()) assert.deepEqual(contractRepair.salvageBiopolitical(value), salvageExpected[i], "canonical and draft salvage ignore legacy globals");
+    assert.deepEqual(lensCalls(), lensExpected, "interchange lens services ignore legacy globals");
+  }
+} finally {
+  Object.assign(globalThis, bioGlobals);
+}
+console.log("Biopolitical loading: eager ESM APIs, AR/EN/FR canonical/draft validation and repair, shared identity, deleted/poisoned globals PASS.");

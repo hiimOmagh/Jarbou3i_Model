@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import vm from "node:vm";
 
 const fail = (message) => {
   console.error(`Fixture check failed: ${message}`);
@@ -9,16 +8,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 const window = {};
 window.window = window;
-const context = vm.createContext({ window, URL });
+globalThis.window = window;
 for (const file of [
   "src/biopolitics-schema-validator.js",
   "src/biopolitics-sample-i18n.js",
   "src/biopolitics.js",
   "src/biopolitics-integrity.js",
 ]) {
-  new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(
-    context,
-  );
+  await import(`../${file}`);
 }
 const bio = window.Jarbou3iBiopolitics;
 const integrity = window.Jarbou3iBiopoliticsIntegrity;

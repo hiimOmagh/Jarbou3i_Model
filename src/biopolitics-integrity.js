@@ -1,5 +1,8 @@
 /* Jarbou3i Model — Biopolitical import and semantic integrity gate */
-(function attachBiopoliticalIntegrity(root) {
+import { biopolitics } from "./biopolitics.js";
+import { biopoliticsSchemaValidators } from "./biopolitics-schema-validator.js";
+
+export const biopoliticsIntegrity = (function attachBiopoliticalIntegrity(root) {
   "use strict";
 
   const arr = (value) => (Array.isArray(value) ? value : []);
@@ -88,7 +91,7 @@
   }
 
   function semanticValidate(analysis, options = {}) {
-    const BIO = root.Jarbou3iBiopolitics;
+    const BIO = biopolitics;
     const a = object(analysis);
     const draft =
       options.draft === true ||
@@ -329,7 +332,7 @@
     let hasUnverifiedEvidence = false;
     arr(a.evidence?.items).forEach((item, index) => {
       const path = `/evidence/items/${index}`;
-      const placeholder = root.Jarbou3iBiopolitics.isPlaceholderEvidence(item, a);
+      const placeholder = biopolitics.isPlaceholderEvidence(item, a);
       const traceable = filled(item.source_url) || filled(item.source_locator);
       const verified = item.verification_status === "verified";
       if (!verified) hasUnverifiedEvidence = true;
@@ -451,8 +454,8 @@
   }
 
   function validateImport(raw) {
-    const BIO = root.Jarbou3iBiopolitics;
-    const validators = root.Jarbou3iBiopoliticsSchemaValidators;
+    const BIO = biopolitics;
+    const validators = biopoliticsSchemaValidators;
     if (!BIO || !validators) {
       return {
         ok: false,
@@ -551,7 +554,7 @@
     };
   }
 
-  root.Jarbou3iBiopoliticsIntegrity = Object.freeze({
+  return root.Jarbou3iBiopoliticsIntegrity = Object.freeze({
     validateImport,
     semanticValidate,
     placeholderPattern,

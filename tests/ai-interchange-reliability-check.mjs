@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import vm from "node:vm";
 import { interchangeFrom } from "./helpers/bio-interchange.mjs";
 
 const fail = (message) => {
@@ -9,7 +8,7 @@ const fail = (message) => {
 
 const window = {};
 window.window = window;
-const context = vm.createContext({ window, URL });
+globalThis.window = window;
 for (const file of [
   "src/biopolitics-schema-validator.js",
   "src/biopolitics-sample-i18n.js",
@@ -19,9 +18,7 @@ for (const file of [
   "src/json-parser.js",
   "src/contract-repair.js",
 ]) {
-  new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(
-    context,
-  );
+  await import(`../${file}`);
 }
 
 const malformed = String.raw`{
