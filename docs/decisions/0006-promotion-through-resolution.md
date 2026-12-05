@@ -66,3 +66,9 @@ same tasks anywhere. The case lives on one device and is not in the bundle.
   [the recovery contract](../features/research-promotion.md#ownership-and-non-goals).
 - A shared report, bundle or print does not show the case's sources. The
   case is exported on its own.
+
+## Receipt privacy and retention
+
+Receipts hash dossier id, revision and full-dossier checksum (`revision-sha256`), binding same-revision divergent copies without exposing an excerpt-only guessing oracle or raw case text.
+Any dossier revision or content change conservatively sets `changed_since`; old text-hash receipts with missing pointers require ambiguous manual repair, never inferred canonical edits.
+Before a new promotion, cap unique verified current-case receipts at 100: prune oldest receipts retired by saved pointers or deletion, never pending recovery; retain foreign, invalid, legacy-ambiguous and duplicate receipts outside the count, and explain required repairs in AR/EN/FR when the cap blocks promotion.

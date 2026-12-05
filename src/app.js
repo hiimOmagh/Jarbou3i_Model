@@ -7344,7 +7344,7 @@ const unsavedKey = (workspaceId, excerptId) => JSON.stringify([workspaceId, exce
 // Pointers being saved, by the same key.
 const promotionPending = new Set();
 const promotionRefused = (excerptId) => (promotionRefusal?.excerptId === excerptId && promotionRefusal.workspaceId === state.activeWorkspaceId ? promotionRefusal : null);
-const PROMOTION_WORDS = { EXCERPT_NOT_MATCHING: "promoteNotMatching", EXCERPT_GONE: "promoteExcerptGone", ANALYSIS_NOT_LINKED: "promoteNotLinked", DRAFT_NOT_CLEAN: "promoteDraft", POINTER_ID_INVALID: "promoteBadId", PROMOTION_LIST_FULL: "promoteListFull", SOURCE_NOT_RELATED: "promoteNotRelated" };
+const PROMOTION_WORDS = { EXCERPT_NOT_MATCHING: "promoteNotMatching", EXCERPT_GONE: "promoteExcerptGone", ANALYSIS_NOT_LINKED: "promoteNotLinked", DRAFT_NOT_CLEAN: "promoteDraft", POINTER_ID_INVALID: "promoteBadId", PROMOTION_LIST_FULL: "promoteListFull", PROMOTION_RECEIPT_LIMIT: "promoteReceiptLimit", SOURCE_NOT_RELATED: "promoteNotRelated" };
 // Any use of the form is a change the startup restore must not overwrite.
 let promotionTouches = 0;
 const promotionError = (code, more = {}) => Object.assign(new Error(code), { code }, more);
@@ -7588,7 +7588,7 @@ async function promotionMaterial(form, payload) {
     const related = relateEvidence({ evidence, sources: arr(dossier.sources) }).bySource[source.source_id] || [];
     if (!related.includes(evidenceId)) throw promotionError("SOURCE_NOT_RELATED", { evidenceId });
   }
-  return { excerpt, source };
+  return { dossier, excerpt, source };
 }
 async function openPromotion(control) {
   const ex = control.dataset.excerpt;
@@ -7657,7 +7657,7 @@ async function reviewPromotion(control) {
     const workspace = await WORKSPACE_REPOSITORY.get(form.workspaceId);
     if (!workspace) throw new Error("Workspace was not found on this device.");
     const payload = workspace.working_draft.canonical_payload;
-    const { excerpt, source } = await promotionMaterial(form, payload);
+    const { dossier, excerpt, source } = await promotionMaterial(form, payload);
     if (workspace.working_draft.dirty) throw promotionError("DRAFT_NOT_CLEAN");
     const fields = Object.fromEntries(PROMOTION_ASKED[form.lens].map((name) => [name, form.fields[name] ?? ""]));
     let item;
@@ -7676,6 +7676,7 @@ async function reviewPromotion(control) {
     const prepared = await preparePromotion(workspace, withEvidence(form.lens, payload, item, replaceId ? { replaceId } : {}), {
       validate: (value) => validateWorkspacePayload(workspace, value),
       deriveDiagnostics: (value) => resolutionDiagnosticsFor(workspace, value),
+      dossier,
       promotion: {
         dossier_id: form.dossierId, excerpt_id: form.excerptId, source_id: excerpt.source_id,
         evidence_id: item.id, kind: replaceId ? "fill" : "new",

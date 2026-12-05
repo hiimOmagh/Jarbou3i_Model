@@ -175,6 +175,7 @@ export default {
     promoteNotSaved: "{id} est dans l’analyse. Ce dossier n’a pas pu l’enregistrer.",
     promoteSaveAgain: "Enregistrer à nouveau",
     promoteListFull: "Cet extrait est déjà devenu une preuve 10 fois, toutes analyses confondues. Ajoutez-le comme nouvel extrait pour l’utiliser encore.",
+    promoteReceiptLimit: "Ce dossier a 100 liens de preuve en attente. Ouvrez ses analyses enregistrées, enregistrez les liens manquants ou corrigez les conflits, puis réessayez.",
     promoteNotMatching: "L’extrait a changé ou n’est plus conforme à sa source. Vérifiez-le à nouveau.",
     promoteNotLinked: "Cette analyse n’est pas liée à ce dossier.",
     promoteDraft: "Le brouillon contient des modifications non validées. Validez-les ou supprimez-les d’abord.",

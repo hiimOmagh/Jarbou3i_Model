@@ -174,6 +174,7 @@ export default {
     promoteNotSaved: "{id} is in the analysis. This case could not save it.",
     promoteSaveAgain: "Save again",
     promoteListFull: "This excerpt already became evidence 10 times, in any analysis. Add it again as a new excerpt to use it once more.",
+    promoteReceiptLimit: "This case has 100 evidence links waiting to be saved. Open its saved analyses, save missing links or repair conflicts, then try again.",
     promoteNotMatching: "The excerpt changed or no longer matches its source. Check it again.",
     promoteNotLinked: "This analysis is not linked to this case.",
     promoteDraft: "The working draft has uncommitted changes. Commit or remove that draft first.",

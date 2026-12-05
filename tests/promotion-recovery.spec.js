@@ -26,13 +26,13 @@ async function seed(page, mode, lens = "strategic") {
       payload.evidence.items.push({ ...payload.evidence.items[0], id: "E999", claim: "Checked excerpt", source_title: "Report", source_url: "https://example.org/report" });
       const context = { dossier_id: dossier.dossier_id, excerpt_id: dossier.excerpts[0].excerpt_id, source_id: dossier.sources[0].source_id, evidence_id: "E999", kind: "new", basis };
       const validate = () => ({ valid: true, errors: [], warnings: [] });
-      const prepared = await p.preparePromotion(original, payload, { validate, promotion: context });
+      const prepared = await p.preparePromotion(original, payload, { validate, dossier, promotion: context });
       let workspace = await commitResolution(prepared.workspace, prepared.proposal, { validate, reviewer: { reviewer_id: "local", display_name: "Analyst" }, rationale: "Checked and approved", approved: true });
       if (mode === "latest-filled") {
         for (const date of ["2025-01-01", "2026-01-01"]) {
           const filled = structuredClone(workspace.working_draft.canonical_payload);
           filled.evidence.items.at(-1).source_date = date;
-          const next = await p.preparePromotion(workspace, filled, { validate, promotion: { ...context, kind: "fill" } });
+          const next = await p.preparePromotion(workspace, filled, { validate, dossier, promotion: { ...context, kind: "fill" } });
           workspace = await commitResolution(next.workspace, next.proposal, { validate, reviewer: { reviewer_id: "local", display_name: "Analyst" }, rationale: "Fill", approved: true });
         }
         dossier = await d.addPromotion(dossier, context.excerpt_id, { workspace_id: workspace.workspace_id, revision_id: workspace.head_revision_id, evidence_id: "E999", kind: "fill" }, basis);

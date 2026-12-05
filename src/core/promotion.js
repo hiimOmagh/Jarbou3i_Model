@@ -9,6 +9,10 @@ import { canonicalStringify, sha256, verifyWorkspace, WorkspaceContractError } f
 
 // The choices the form offers; `disputed` is the editor's, not the form's.
 export const PROMOTION_VERIFICATION_CHOICES = Object.freeze(["unverified", "partially_verified", "verified"]);
+// Per-case cap on unique, valid recovery receipts. Foreign, invalid, legacy
+// and duplicate receipts are retained without using capacity. Ledger history stays intact.
+export const PROMOTION_RECEIPT_LIMIT = 100;
+const basisCommitment = async (dossier, cryptoImpl) => `revision-sha256:${await sha256({ dossier_id: dossier.dossier_id, revision: dossier.revision, checksum: dossier.checksum.value }, cryptoImpl)}`;
 const FILLABLE_STATUSES = ["unverified", "partially_verified"];
 const LENSES = ["strategic", "biopolitical"];
 
@@ -224,6 +228,7 @@ export async function preparePromotion(workspace, payload, {
   idFactory = defaultId,
   cryptoImpl,
   promotion,
+  dossier,
 } = {}) {
   const verified = await verifyWorkspace(workspace, { cryptoImpl });
   if (verified.working_draft.dirty) {
@@ -251,13 +256,28 @@ export async function preparePromotion(workspace, payload, {
     // revision. Its context and proposal checksum are bound by the resolution ledger.
     // No attribution is reconstructed from claim/source similarity on reload.
     const { proposal_checksum, ...body } = proposal;
-    const { basis, dossier_id, excerpt_id, source_id, evidence_id, kind } = promotion;
-    const context = { dossier_id, excerpt_id, source_id, evidence_id, kind, basis_checksum: await sha256(basis, cryptoImpl) };
+    await verifyDossier(dossier, { cryptoImpl });
+    const { dossier_id, excerpt_id, source_id, evidence_id, kind } = promotion;
+    if (dossier.dossier_id !== dossier_id) fail("PROMOTION_CASE_MISMATCH", "The promotion belongs to a different case.");
+    let receipts = preparedWorkspace.metadata.promotion_receipts || [];
+    if (receipts.length >= PROMOTION_RECEIPT_LIMIT) {
+      const { retiredReceipts, relevantReceipts } = await reconcilePromotionPointers(verified, dossier, { cryptoImpl, clock });
+      const retired = new Set(retiredReceipts);
+      const relevant = new Set(relevantReceipts);
+      let excess = relevant.size + 1 - PROMOTION_RECEIPT_LIMIT;
+      // Both arrays are clones, so use the verified array to retain object identity.
+      receipts = (verified.metadata.promotion_receipts || []).filter(receipt => {
+        if (excess > 0 && relevant.has(receipt) && retired.has(receipt)) { excess -= 1; return false; } // proof: prune retired only
+        return true;
+      });
+      if (excess > 0) fail("PROMOTION_RECEIPT_LIMIT", "This case has 100 pending promotion receipts. Open its saved analyses and save or repair their evidence pointers before trying again."); // proof: receipt cap
+    }
+    const context = { dossier_id, excerpt_id, source_id, evidence_id, kind, basis_checksum: await basisCommitment(dossier, cryptoImpl) };
     const proposed = { ...body, promotion: context };
     proposal = Object.freeze({ ...proposed, proposal_checksum: await sha256(proposed, cryptoImpl) });
     const receipt = { workspace_id: proposal.workspace_id, proposal_id: proposal.proposal_id, proposal_checksum: proposal.proposal_checksum,
       base_revision_id: proposal.base_revision_id, draft_checksum: proposal.draft_checksum, promotion: context };
-    preparedWorkspace.metadata.promotion_receipts = [...(preparedWorkspace.metadata.promotion_receipts || []), { ...receipt, integrity_checksum: await sha256(receipt, cryptoImpl) }];
+    preparedWorkspace.metadata.promotion_receipts = [...receipts, { ...receipt, integrity_checksum: await sha256(receipt, cryptoImpl) }];
   }
   return Object.freeze({ workspace: preparedWorkspace, proposal });
 }
@@ -268,10 +288,12 @@ export async function preparePromotion(workspace, payload, {
  * Checksums establish consistency, not authorship of imported local data. */
 export async function reconcilePromotionPointers(workspace, dossier, { cryptoImpl, clock } = {}) {
   const repairs = [];
+  const retiredReceipts = [];
+  const relevantReceipts = [];
   const repair = (receipt, code) => repairs.push({ excerpt_id: receipt?.promotion?.excerpt_id || "", evidence_id: receipt?.promotion?.evidence_id || "", code });
   let current = dossier;
   let reconciled = 0;
-  const result = () => ({ dossier: current, repairs, reconciled });
+  const result = () => ({ dossier: current, repairs, reconciled, retiredReceipts, relevantReceipts });
   const receipts = workspace?.metadata?.promotion_receipts;
   if (receipts === undefined) return result();
   try {
@@ -301,23 +323,25 @@ export async function reconcilePromotionPointers(workspace, dossier, { cryptoImp
       if (receipt.workspace_id !== workspace.workspace_id || record.base_revision_id !== receipt.base_revision_id
           || record.committed_payload_checksum !== receipt.draft_checksum || revision.kind !== "committed_resolution") throw new Error("Receipt anchors"); // proof: revision anchors
       if (!dossier.analyses.some(link => link.workspace_id === workspace.workspace_id && workspace.revisions.some(entry => entry.revision_id === link.revision_id && entry.payload_checksum === link.payload_checksum))) throw new Error("Case is not linked"); // proof: case linkage
-      const excerpt = dossier.excerpts?.find(entry => entry.excerpt_id === context.excerpt_id);
-      if (!excerpt) continue; // intentional deletion retires this receipt
-      const source = dossier.sources.find(source => source.source_id === context.source_id);
-      if (!source) fail("PROMOTION_SOURCE_MISSING", "The receipt names a missing source."); // proof: source exists
-      if (excerpt.source_id !== context.source_id) throw new Error("Excerpt/source missing"); // proof: excerpt identity
-      if (!/^[a-f0-9]{64}$/.test(context.basis_checksum || "")) throw new Error("Invalid basis"); // proof: original basis
-      const basis = { text: excerpt.text, locator: excerpt.locator, source: { title: source.title, url: source.url, source_date: source.source_date } };
-      const changedSince = await sha256(basis, cryptoImpl) !== context.basis_checksum;
+      if (!/^(revision-sha256:)?[a-f0-9]{64}$/.test(context.basis_checksum || "")) throw new Error("Invalid basis"); // proof: original basis
       const items = revision.canonical_payload.evidence?.items || [];
       const matches = items.filter(item => item.id === context.evidence_id);
       const old = (base.canonical_payload.evidence?.items || []).filter(item => item.id === context.evidence_id);
       const withoutTarget = payload => { const copy = clone(payload); copy.evidence ||= { items: [] }; copy.evidence.items = (copy.evidence.items || []).filter(item => item.id !== context.evidence_id); return canonicalStringify(copy); };
       if (matches.length !== 1 || !(context.kind === "new" ? old.length === 0 : context.kind === "fill" && old.length === 1)
           || withoutTarget(base.canonical_payload) !== withoutTarget(revision.canonical_payload)) throw new Error("Evidence change not isolated"); // proof: evidence delta
-      const pointer = { workspace_id: workspace.workspace_id, revision_id: revision.revision_id, evidence_id: context.evidence_id, kind: context.kind };
       if (seen.has(proposal_checksum)) continue; // exact duplicate receipt
       seen.add(proposal_checksum);
+      const eligible = context.basis_checksum.startsWith("revision-sha256:") && [workspace.workspace_id, revision.revision_id, context.evidence_id].every(pointerIdOk);
+      const excerpt = dossier.excerpts?.find(entry => entry.excerpt_id === context.excerpt_id);
+      if (!excerpt) { if (eligible) relevantReceipts.push(receipt); retiredReceipts.push(receipt); continue; } // intentional deletion retires this receipt
+      const source = dossier.sources.find(source => source.source_id === context.source_id);
+      if (!source) fail("PROMOTION_SOURCE_MISSING", "The receipt names a missing source."); // proof: source exists
+      if (excerpt.source_id !== context.source_id) throw new Error("Excerpt/source missing"); // proof: excerpt identity
+      const basis = { text: excerpt.text, locator: excerpt.locator, source: { title: source.title, url: source.url, source_date: source.source_date } };
+      const changedSince = await basisCommitment(dossier, cryptoImpl) !== context.basis_checksum;
+      if (eligible) relevantReceipts.push(receipt); // proof: count current recoverable receipts
+      const pointer = { workspace_id: workspace.workspace_id, revision_id: revision.revision_id, evidence_id: context.evidence_id, kind: context.kind };
       candidates.push({ receipt, context, pointer, basis, changedSince, sequence: record.sequence, occurredAt: record.occurred_at });
     } catch (error) {
       repair(receipt, error.code || "PROMOTION_PROOF_INVALID");
@@ -328,13 +352,17 @@ export async function reconcilePromotionPointers(workspace, dossier, { cryptoImp
     const sameTarget = other => other.context.excerpt_id === context.excerpt_id && other.pointer.evidence_id === pointer.evidence_id;
     const latest = candidates.filter(sameTarget).reduce((a, b) => a.sequence > b.sequence ? a : b);
     const existing = current.excerpts.find(entry => entry.excerpt_id === context.excerpt_id).promotions?.find(entry => entry.workspace_id === pointer.workspace_id && entry.evidence_id === pointer.evidence_id);
-    if (existing?.revision_id === latest.pointer.revision_id && existing.kind === latest.pointer.kind) continue;
+    if (existing?.revision_id === latest.pointer.revision_id && existing.kind === latest.pointer.kind) { retiredReceipts.push(receipt); continue; }
     if (candidates.filter(sameTarget).length !== 1) { // proof: ambiguous commits
       repair(receipt, "PROMOTION_COMMIT_AMBIGUOUS");
       continue;
     }
     if (existing) { // proof: preserve existing pointers and idempotence
       if (existing.revision_id !== pointer.revision_id || existing.kind !== pointer.kind) repair(receipt, "PROMOTION_POINTER_CONFLICT");
+      continue;
+    }
+    if (!context.basis_checksum?.startsWith("revision-sha256:")) { // proof: legacy basis is ambiguous
+      repair(receipt, "PROMOTION_BASIS_AMBIGUOUS");
       continue;
     }
     try {
