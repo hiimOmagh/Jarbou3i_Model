@@ -14,9 +14,10 @@ const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const goldens = JSON.parse(read('./fixtures/golden-prompts.json'));
 const window = {};
 window.window = window;
+globalThis.window = window;
 const runtime = vm.createContext({ window, URL });
 for (const file of ['biopolitics-sample-i18n.js', 'biopolitics.js', 'ai-interchange.js']) {
-  new vm.Script(read(`../src/${file}`), { filename: file }).runInContext(runtime);
+  await import(`../src/${file}`);
 }
 const bio = window.Jarbou3iBiopolitics;
 assert.ok(window.Jarbou3iAiInterchange, 'load the same interchange contract as the browser');

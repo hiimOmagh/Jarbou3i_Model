@@ -94,7 +94,7 @@ if (/<style>[\s\S]*<\/style>/.test(index)) fail("inline stylesheet remains");
 if (/<script>[\s\S]*<\/script>/.test(index)) fail("inline script remains");
 if (index.length > 50_000) fail("index.html must remain a thin shell");
 if (!index.includes('<script type="module" src="src/app.js"></script>')) fail("native module entry point is missing");
-// The runtime's side-effect imports load in dependency order.
+// The runtime imports load legacy registrations in dependency order.
 const importOrder = [
   "biopolitics-schema-validator.js",
   "strategic-schema-validator.js",
@@ -104,7 +104,7 @@ const importOrder = [
   "biopolitics-integrity.js",
   "reference-ui.js",
   "json-parser.js",
-].map((file) => app.indexOf(`import "./${file}";`));
+].map((file) => app.search(new RegExp(`^import (?:[^\n]* from )?"\\./${file.replaceAll(".", "\\.")}";`, "m")));
 if (importOrder.some((position) => position < 0)) fail("runtime side-effect import is missing");
 if (importOrder.some((position, i) => i && position <= importOrder[i - 1])) {
   fail("runtime side-effect imports load in an unsafe order");

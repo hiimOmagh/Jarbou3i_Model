@@ -1,5 +1,5 @@
 /* Generated from the canonical schemas. Do not edit by hand. */
-(function attachBiopoliticalSchemaValidators(root) {
+export const biopoliticsSchemaValidators = (function attachBiopoliticalSchemaValidators(root) {
   "use strict";
   const module = { exports: {} };
   const exports = module.exports;
@@ -14106,5 +14106,5 @@ return errors === 0;
 }
 validate94.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
-  root.Jarbou3iBiopoliticsSchemaValidators = Object.freeze(module.exports);
+  return root.Jarbou3iBiopoliticsSchemaValidators = Object.freeze(module.exports);
 })(typeof window !== "undefined" ? window : globalThis);

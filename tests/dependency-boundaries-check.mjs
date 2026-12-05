@@ -245,6 +245,7 @@ const baseline = {
     "src/biopolitics-schema-validator.js: globalThis",
     "src/biopolitics-schema-validator.js: root.Jarbou3iBiopoliticsSchemaValidators",
     "src/biopolitics-schema-validator.js: window",
+    "src/biopolitics.js: globalThis",
     "src/biopolitics.js: root.Jarbou3iAiInterchange",
     "src/biopolitics.js: root.Jarbou3iBiopolitics",
     "src/biopolitics.js: root.Jarbou3iBiopoliticsIntegrity",

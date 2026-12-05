@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import vm from "node:vm";
 
 const fail = (message) => {
   console.error(`Biopolitical language check failed: ${message}`);
@@ -97,14 +96,14 @@ for (const [lang, fixture] of Object.entries(fixtures)) {
 {
   const sandbox = { console, URL };
   sandbox.window = sandbox;
-  const context = vm.createContext(sandbox);
+  globalThis.window = sandbox;
   for (const file of [
     "src/biopolitics-schema-validator.js",
     "src/biopolitics-sample-i18n.js",
     "src/biopolitics.js",
     "src/biopolitics-graph.js",
   ]) {
-    new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(context);
+    await import(`../${file}`);
   }
   const schema = fs.readFileSync("src/biopolitics-schema-validator.js", "utf8");
   const linkRelations = [...schema.match(/"relation":\{"enum":\[([^\]]*)\]/)[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);

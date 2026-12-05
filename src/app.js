@@ -6,14 +6,14 @@ import "./biopolitics-schema-validator.js";
 import "./strategic-schema-validator.js";
 import "./biopolitics-sample-i18n.js";
 import "./core/provenance.js";
-import "./biopolitics.js";
+import { biopolitics as BIO } from "./biopolitics.js";
 import "./ai-interchange.js";
-import "./biopolitics-integrity.js";
+import { biopoliticsIntegrity as BIO_INTEGRITY } from "./biopolitics-integrity.js";
 import "./reference-ui.js";
 // The exported reports' theme: the kernel's tokens as text.
 import "./report-theme.js";
 import "./json-parser.js";
-import "./contract-repair.js";
+import { contractRepair as CONTRACT_REPAIR } from "./contract-repair.js";
 import { createPlatformRuntime } from "./core/platform-runtime.js";
 import { normalizeShellDensity } from "./core/shell-preferences.js";
 import { normalizeTextStyle, shortText } from "./core/short-text.js";
@@ -98,9 +98,7 @@ const COLORS = {
   results: "var(--p5)",
   feedback: "var(--p6)",
 };
-const BIO = window.Jarbou3iBiopolitics;
 if (!BIO) throw new Error("Biopolitical analysis contract failed to load.");
-const BIO_INTEGRITY = window.Jarbou3iBiopoliticsIntegrity;
 if (!BIO_INTEGRITY)
   throw new Error("Biopolitical integrity gate failed to load.");
 let BIO_GRAPH = null;
@@ -166,7 +164,6 @@ function loadBiopoliticalReportRenderer() {
 }
 const JSON_TOOLS = window.Jarbou3iJson;
 if (!JSON_TOOLS) throw new Error("Conservative JSON parser failed to load.");
-const CONTRACT_REPAIR = window.Jarbou3iContractRepair;
 if (!CONTRACT_REPAIR)
   throw new Error("Auditable contract-shape repair failed to load.");
 const AI_INTERCHANGE = window.Jarbou3iAiInterchange;
@@ -9057,7 +9054,7 @@ const REVISION_COUNT = {
 
 function pluralText(count, forms) {
   const lang = ["ar", "fr"].includes(state.lang) ? state.lang : "en";
-  return window.Jarbou3iBiopolitics.pluralCount(count, forms[lang], lang);
+  return BIO.pluralCount(count, forms[lang], lang);
 }
 // A count in words with its number in bold: "<b>3</b> items".
 function countHtml(count, forms) {

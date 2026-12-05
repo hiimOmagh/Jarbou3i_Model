@@ -3,7 +3,6 @@
 // Goldens: tests/fixtures/follow-up-prompts.json.
 // Regenerate only for a reviewed wording change: UPDATE_GOLDEN_PROMPTS=1 node tests/follow-up-source-boundary-check.mjs
 import fs from "node:fs";
-import vm from "node:vm";
 
 const fail = (message) => {
   console.error(`Follow-up source boundary check failed: ${message}`);
@@ -11,9 +10,9 @@ const fail = (message) => {
 };
 const window = {};
 window.window = window;
-const context = vm.createContext({ window, URL });
+globalThis.window = window;
 for (const file of ["src/ai-interchange.js"]) {
-  new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(context);
+  await import(`../${file}`);
 }
 const compiler = window.Jarbou3iAiInterchange;
 

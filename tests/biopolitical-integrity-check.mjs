@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import vm from "node:vm";
 
 const fail = (message) => {
   console.error(`Biopolitical integrity check failed: ${message}`);
@@ -10,16 +9,14 @@ const clone = (value) => structuredClone(value);
 
 const window = {};
 window.window = window;
-const context = vm.createContext({ window, URL });
+globalThis.window = window;
 for (const file of [
   "src/biopolitics-schema-validator.js",
   "src/biopolitics-sample-i18n.js",
   "src/biopolitics.js",
   "src/biopolitics-integrity.js",
 ]) {
-  new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(
-    context,
-  );
+  await import(`../${file}`);
 }
 
 const bio = window.Jarbou3iBiopolitics;
