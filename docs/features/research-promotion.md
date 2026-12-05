@@ -114,6 +114,28 @@ Independent recovered pointers share one dossier revision; repeated opening
 changes nothing once those pointers exist. Single and batch recovery both use
 recovery time for updated_at and original commit time for promoted_at.
 
+New receipts hash the dossier identity, revision and full-dossier checksum
+(`revision-sha256`), binding the full content even across divergent copies at
+the same revision. An excerpt guess alone cannot reproduce this commitment;
+receipts expose neither raw case text nor the full-dossier checksum. Any
+revision or content change conservatively marks `changed_since`, even if only
+unrelated fields changed. Legacy text-hash receipts with missing pointers require explicit
+ambiguous manual repair. Existing saved pointers remain authoritative.
+
+A workspace caps unique verified receipts for the current case at 100 when
+preparing another promotion. It prunes oldest counted receipts only after verifying the workspace, dossier, receipt,
+committed resolution and saved latest pointer (including superseded fills),
+or intentional excerpt deletion. Recovery performed only in memory does not
+qualify: the pointer must already exist in the supplied saved dossier. Receipts
+for another case, invalid proofs, legacy-ambiguous receipts and exact duplicates
+are retained outside the count, so they cannot permanently block this case.
+Pending recovery is always retained. If too few counted receipts are retired,
+preparation refuses the new promotion and tells the user in AR/EN/FR to open
+the case's saved analyses and save missing links or repair conflicts. The total
+stored receipt list may exceed 100 across cases or imported excluded receipts;
+each case must meet its count before another promotion. Ledger history is
+retained and existing legacy hashes in that history are not rewritten.
+
 Older workspaces without receipts remain unchanged: matching claim text or
 source fields cannot establish promotion attribution. Their missing pointers
 require manual comparison with revision history. Receipts are consistency

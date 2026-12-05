@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
+
 ### What you will notice
 
 - Choices, examples, list rows and command options now shrink very slightly while pressed, so a tap visibly registers.
