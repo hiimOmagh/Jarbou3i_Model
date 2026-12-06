@@ -4249,12 +4249,17 @@ function modelMetricsFor(p, obj) {
 function isConceptualDraftAnalysis(a = state.analysis) {
   if (!a || answerBoundaries.get(a)?.access !== "none") return false;
   const items = arr(a.evidence?.items);
-  return items.every(
-    (item) =>
-      !String(item?.source_url || "").trim() &&
-      (/UNSOURCED MODEL SYNTHESIS/i.test(String(item?.source_title || "")) ||
-        item?.source_type === "none"),
-  );
+  if (!items.length) return false;
+  return items.every((item) => {
+    if (String(item?.source_url || "").trim()) return false;
+    if (a.analysis_lens === "biopolitical") {
+      return BIO.isPlaceholderEvidence(item, a);
+    }
+    return (
+      /UNSOURCED MODEL SYNTHESIS/i.test(String(item?.source_title || "")) ||
+      item?.source_type === "none"
+    );
+  });
 }
 const conceptualDraftStatus = () =>
   labelText(
@@ -6721,10 +6726,12 @@ function bioRecordsHtml(records) {
     ? `<ol class="j-recs" role="list" data-records="bio">${records.map(bioRecordHtml).join("")}</ol>`
     : `<p class="j-note" data-tone="idle">${escapeHtml(BIO.ui(state.lang, "noRecords"))}</p>`;
 }
+const isBioConceptualReady = (a, scores, health) =>
+  isConceptualDraftAnalysis(a) && BIO.reviewable(a, scores) && !health.structuralMissing.length;
 // The Bio gate's verdict, which the quality gate and the brief both give.
 function bioGateVerdict(a, scores, health) {
   if (health.publishable) return { status: t("publishReady"), tone: "ok" };
-  if (isConceptualDraftAnalysis(a) && BIO.reviewable(a, scores)) {
+  if (isBioConceptualReady(a, scores, health)) {
     return {
       status: conceptualDraftStatus(),
       tone: "warn",
@@ -6744,7 +6751,7 @@ function bioGateHtml(a) {
 function bioGateSummary(a, scores, health) {
   const ready = health.publishable;
   const review = BIO.reviewable(a, scores);
-  if (!ready && isConceptualDraftAnalysis(a) && review) {
+  if (!ready && isBioConceptualReady(a, scores, health)) {
     return conceptualDraftSummary();
   }
   return ready

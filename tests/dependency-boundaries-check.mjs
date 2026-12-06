@@ -96,7 +96,7 @@ function cycles(edges) {
   }
   return groups.sort();
 }
-// Recorded cycle-free baseline (resolution-ledger extraction broke the workspace-contract <-> resolution-transaction SCC).
+// Recorded cycle-free baseline (resolution-ledger extraction broke the workspace-contract <-> resolution-transaction SCC); never regenerate in a gate run.
 const baseline = {
   "edges": [
     "src/app.js -> src/ai-interchange.js",
