@@ -1,15 +1,9 @@
-# Jarbou3i Model — Dual-Lens Analysis Workbench
+# Jarbou3i Model — Strategic & Biopolitics Workbench
 
-Version `2.1.0-alpha.58` is a local-first browser workbench for producing,
-challenging, revising, and publishing evidence-traceable analysis with an
-external AI assistant. It generates the prompt, imports the assistant's JSON
-answer, recovers what it safely can, shows what is missing, and keeps
-publication blocked until the evidence supports it.
+Version `0.1.0` is a local-first browser workbench for breaking down complex topics with your own AI assistant and visibly separating AI claims from verified evidence. It writes a focused prompt, imports messy or truncated replies locally, and keeps verified publication gated until sources are checked by a human.
 
-- **Strategic v1.1**: Interests → Actors → Tools → Narrative → Results → Feedback.
-- **Biopolitical Training Map v2.1**: an evidence-calibrated protocol for tracing
-  how human functions, institutions, infrastructures, classifications, and
-  meanings become governed.
+- **Strategic** (`strategic-analysis-v1@1.1.0`): Interests → Actors → Tools → Narrative → Results → Feedback.
+- **Biopolitics** (`biopolitical-training-map-v2@2.1.0`): an evidence-calibrated 9-station protocol tracing how institutions, classifications, and infrastructures govern human functions and distribute costs.
 
 The interface is available in Arabic, English, and French, in light and dark
 themes, on desktop, tablet, and phone.

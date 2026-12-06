@@ -12,6 +12,8 @@ superseded, but its history is not rewritten.
 | [ADR-0005](0005-sources-in-the-dossier-record.md) | Accepted | Sources and excerpts live in the dossier record, format 2 |
 | [ADR-0006](0006-promotion-through-resolution.md) | Accepted | An excerpt becomes evidence only through a committed resolution |
 | [ADR-0010](0010-case-archive.md) | Proposed | A unified case archive preserves separate authorities |
+| [ADR-0011](0011-dependency-migration-gate.md) | Accepted | Dependency boundary gate and strangler migration guard |
+| [ADR-0012](0012-mvp-v010-modernisation.md) | Accepted | MVP v0.1.0 modernisation, SemVer reset, 3-step workbench rebuild, and cycle elimination |
 
 `Proposed` means the decision is part of an unmerged implementation package.
 After the package is accepted, the status becomes `Accepted` in a dedicated

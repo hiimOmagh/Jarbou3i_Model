@@ -1,0 +1,305 @@
+/* Tolerant JSON extraction and dual-lens normalization for v11 (0.1.0). */
+
+export const LAYER_META = Object.freeze({
+  strategic: [
+    { id: "interests", num: 1, color: "var(--j-l1)", name: { ar: "المصالح", en: "Interests", fr: "Intérêts" } },
+    { id: "actors", num: 2, color: "var(--j-l2)", name: { ar: "الفاعلون", en: "Actors", fr: "Acteurs" } },
+    { id: "tools", num: 3, color: "var(--j-l3)", name: { ar: "الأدوات", en: "Tools", fr: "Outils" } },
+    { id: "narrative", num: 4, color: "var(--j-l4)", name: { ar: "السردية", en: "Narrative", fr: "Récit" } },
+    { id: "results", num: 5, color: "var(--j-l5)", name: { ar: "النتائج", en: "Results", fr: "Résultats" } },
+    { id: "feedback", num: 6, color: "var(--j-l6)", name: { ar: "التغذية الراجعة", en: "Feedback", fr: "Rétroaction" } },
+  ],
+  biopolitical: [
+    { id: "framing", num: 1, color: "var(--j-l1)", name: { ar: "السؤال والسياق", en: "Question & Context", fr: "Question & Contexte" } },
+    { id: "functions", num: 2, color: "var(--j-l2)", name: { ar: "الوظائف البشرية", en: "Human Functions", fr: "Fonctions humaines" } },
+    { id: "actors", num: 3, color: "var(--j-l3)", name: { ar: "الفاعلون والسكان", en: "Actors & Populations", fr: "Acteurs & Populations" } },
+    { id: "mechanisms", num: 4, color: "var(--j-l4)", name: { ar: "الآليات والبنية", en: "Mechanisms & Infra", fr: "Mécanismes & Infra" } },
+    { id: "meaning", num: 5, color: "var(--j-l5)", name: { ar: "المعنى والتصنيف", en: "Meaning & Class", fr: "Sens & Classement" } },
+    { id: "capture", num: 6, color: "var(--j-l6)", name: { ar: "اختبار الاستحواذ", en: "Capture Test", fr: "Test de capture" } },
+    { id: "distribution", num: 7, color: "var(--j-l7)", name: { ar: "التوزيع والآثار", en: "Distribution", fr: "Distribution" } },
+    { id: "evidence", num: 8, color: "var(--j-l8)", name: { ar: "الأدلة والتفسيرات", en: "Evidence", fr: "Preuves" } },
+    { id: "agency", num: 9, color: "var(--j-l9)", name: { ar: "الفاعلية والبدائل", en: "Agency & Exits", fr: "Agentivité & Issues" } },
+  ],
+});
+
+function stripCommentsOutsideStrings(source) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "/") {
+      while (i < source.length && source[i] !== "\n" && source[i] !== "\r") i += 1;
+      out += "\n";
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      const end = source.indexOf("*/", i + 2);
+      if (end !== -1) {
+        i = end + 1;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function removeTrailingCommasOutsideStrings(source) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let k = i + 1;
+      while (k < source.length && /\s/.test(source[k])) k += 1;
+      if (source[k] === "}" || source[k] === "]") continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function countBracesOutsideStrings(source) {
+  let opens = 0;
+  let closes = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") opens += 1;
+    else if (ch === "}") closes += 1;
+  }
+  return { opens, closes, unclosedString: inString };
+}
+
+export function extractJsonTolerant(raw) {
+  let s = String(raw || "").replace(/^\uFEFF/, "").trim();
+  let repairs = 0;
+  if (!s) return { ok: false, truncated: false, error: "Empty reply" };
+
+  const fences = [...s.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
+  if (fences.length) {
+    fences.sort((a, b) => b[1].length - a[1].length);
+    s = fences[0][1].trim();
+    repairs += 1;
+  } else {
+    const openFence = s.match(/```(?:json)?\s*([\s\S]*)$/i);
+    if (openFence) {
+      s = openFence[1].trim();
+      repairs += 1;
+    }
+    const idx = s.indexOf("{");
+    if (idx > 0) {
+      s = s.slice(idx);
+      repairs += 1;
+    }
+  }
+
+  const lastBrace = s.lastIndexOf("}");
+  if (lastBrace !== -1 && lastBrace < s.length - 1) {
+    const tail = s.slice(lastBrace + 1).trim();
+    const braces = countBracesOutsideStrings(s);
+    if (tail && braces.opens <= braces.closes) {
+      s = s.slice(0, lastBrace + 1);
+      repairs += 1;
+    }
+  }
+
+  const noComments = stripCommentsOutsideStrings(s);
+  if (noComments !== s) {
+    s = noComments;
+    repairs += 1;
+  }
+  const noTrailing = removeTrailingCommasOutsideStrings(s);
+  if (noTrailing !== s) {
+    s = noTrailing;
+    repairs += 1;
+  }
+
+  try {
+    const data = JSON.parse(s);
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, truncated: false, error: "Root JSON value must be an object" };
+    }
+    return { ok: true, data, repairs };
+  } catch (err) {
+    const { opens, closes, unclosedString } = countBracesOutsideStrings(s);
+    const truncated = unclosedString || opens > closes || /end of JSON|unterminated/i.test(err.message);
+    return { ok: false, truncated, error: err.message };
+  }
+}
+
+function asRecords(arr, prefix) {
+  if (!Array.isArray(arr)) return [];
+  return arr.map((r, idx) => ({
+    id: r?.id || `${prefix}${idx + 1}`,
+    title: r?.title || r?.claim || r?.name || r?.label || "Untitled claim",
+    detail: r?.detail || r?.description || r?.summary || r?.mechanism || r?.argument || "",
+    refs: Array.isArray(r?.refs)
+      ? r.refs
+      : Array.isArray(r?.evidence_ids)
+        ? r.evidence_ids
+        : Array.isArray(r?.supporting_evidence_ids)
+          ? r.supporting_evidence_ids
+          : [],
+    meta: r?.meta || (r?.confidence ? `Confidence: ${r.confidence}` : ""),
+  }));
+}
+
+function canonicalLayersFor(obj, lens) {
+  if (lens === "strategic" && !Array.isArray(obj.layers)) {
+    const keys = ["interests", "actors", "tools", "narrative", "results", "feedback"];
+    const hasAny = keys.some((k) => Array.isArray(obj[k]));
+    if (hasAny) {
+      return keys.map((k) => ({ id: k, records: asRecords(obj[k], k[0].toUpperCase()) }));
+    }
+  }
+  if (lens === "biopolitical" && !Array.isArray(obj.layers)) {
+    const hasCanonicalBio = obj.framing || obj.human_functions || obj.power_map || obj.mechanisms;
+    if (hasCanonicalBio) {
+      const mapping = [
+        ["framing", obj.framing?.contested_terms || obj.framing?.historical_formation || []],
+        ["functions", obj.human_functions || []],
+        ["actors", [...(obj.power_map?.actors || []), ...(obj.power_map?.affected_populations || []), ...(obj.power_map?.institutions || [])]],
+        ["mechanisms", [...(obj.mechanisms?.instruments || []), ...(obj.mechanisms?.infrastructures || []), ...(obj.mechanisms?.political_economy || [])]],
+        ["meaning", [...(obj.meaning_systems?.norms || []), ...(obj.meaning_systems?.classifications || [])]],
+        ["capture", obj.intervention_assessment?.interventions || []],
+        ["distribution", obj.distribution?.items || []],
+        ["evidence", obj.explanations || []],
+        ["agency", [...(obj.resistance_agency?.items || []), ...(obj.alternatives?.items || [])]],
+      ];
+      return mapping.map(([id, list]) => ({ id, records: asRecords(list, id[0].toUpperCase()) }));
+    }
+  }
+  return Array.isArray(obj.layers) ? obj.layers : [];
+}
+
+export function normalizeAnalysis(raw, {
+  defaultLens = "strategic",
+  defaultLang = "ar",
+  defaultTopic = "",
+  sourceAccess = "none",
+} = {}) {
+  let obj = raw;
+  if (obj && typeof obj === "object" && !obj.layers && obj.result && typeof obj.result === "object") {
+    obj = obj.result;
+  }
+  const detectedBio =
+    obj.analysis_lens === "biopolitical" ||
+    obj.analysis_lens === "biopolitics" ||
+    obj.lens === "biopolitical" ||
+    obj.lens === "biopolitics" ||
+    obj.analysis_contract === "biopolitical-training-map-v2" ||
+    Boolean(obj.human_functions || obj.power_map || obj.capture_levels) ||
+    (Array.isArray(obj.layers) && obj.layers.length > 6);
+  const lens = detectedBio ? "biopolitical" : (obj.analysis_lens === "strategic" ? "strategic" : defaultLens);
+  const metaLayers = LAYER_META[lens] || LAYER_META.strategic;
+  const rawLayers = canonicalLayersFor(obj, lens);
+
+  const layers = metaLayers.map((ml, idx) => {
+    const found = rawLayers.find((x) => x.id === ml.id) || rawLayers[idx];
+    const recs = found && Array.isArray(found.records)
+      ? asRecords(found.records, ml.id[0].toUpperCase())
+      : (found && found.title
+          ? [{ id: `${ml.id[0].toUpperCase()}1`, title: found.title, detail: found.detail || "", refs: found.refs || [], meta: "" }]
+          : []);
+    return { id: ml.id, num: ml.num, color: ml.color, name: ml.name, records: recs };
+  });
+
+  const rawEv = Array.isArray(obj.evidence)
+    ? obj.evidence
+    : Array.isArray(obj.evidence?.items)
+      ? obj.evidence.items
+      : Array.isArray(obj.sources)
+        ? obj.sources
+        : [];
+  const evidence = rawEv.map((e, i) => ({
+    id: e?.id || `E${i + 1}`,
+    title: e?.title || e?.source_title || `Source ${i + 1}`,
+    url: e?.url || e?.source_url || "",
+    proposedUrl: "",
+    date: e?.date || e?.published_at || "",
+    status: "unverified", // Never trust AI self-attestation as verified!
+    quote: e?.quote || e?.excerpt || "",
+    design: e?.design || e?.study_design || "AI-cited source",
+    limits: e?.limits || e?.limitations || "Verify primary source directly.",
+    counter: e?.counter || e?.counter_evidence || "Check alternative interpretations.",
+  }));
+
+  const rawConns = Array.isArray(obj.connections)
+    ? obj.connections
+    : Array.isArray(obj.links)
+      ? obj.links
+      : [];
+  const connections = rawConns
+    .filter((c) => c && c.from && c.to)
+    .map((c) => ({
+      from: String(c.from),
+      to: String(c.to),
+      layerColor: c.layerColor || "var(--j-signal)",
+      note: c.note || c.relation || c.rationale || "",
+    }));
+
+  const subj = obj.subject || {};
+  return {
+    analysis_id: obj.analysis_id || `case-${Date.now()}`,
+    schema_version: lens === "biopolitical" ? "2.1.0" : "1.1.0",
+    analysis_contract: lens === "biopolitical" ? "biopolitical-training-map-v2" : "strategic-analysis-v1",
+    analysis_lens: lens,
+    language: obj.language || defaultLang,
+    isExample: false,
+    conceptualOnly: sourceAccess === "none" && evidence.length === 0,
+    subject: {
+      title: subj.title || defaultTopic || "Analysis",
+      question: subj.question || subj.central_question || defaultTopic || "",
+      thesis: subj.thesis || subj.executive_thesis || obj.conclusion?.summary || "",
+      whoWantsWhat: subj.whoWantsWhat || subj.context || "",
+      whatChangesIt: subj.whatChangesIt || obj.conclusion?.what_would_change || "",
+    },
+    aiSelfClaim: obj.aiSelfClaim || "Structured draft generated by your AI assistant.",
+    layers,
+    connections,
+    evidence,
+    notes: Array.isArray(obj.audit)
+      ? obj.audit.map((n, i) => ({
+          id: n.id || `N-${i + 1}`,
+          title: n.title || "Review note",
+          detail: n.detail || "",
+          disposition: n.disposition === "resolved" ? "resolved" : "open",
+        }))
+      : [],
+  };
+}

@@ -1,8 +1,23 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
-Nothing yet.
+### Added
+- Rebuilt the production workbench UI around the validated `v11` / `0.1.0` 3-step Transit experience (`1. Ask -> 2. Explore -> 3. Export`) with AR (RTL default), EN, and FR parity and Daylight / Midnight Enamel themes.
+- Phase 1 landing with 1-click **Topic Starters**, `"Or explore a finished example first"` CTA, sticky Jarbou3i Mascot Guide rail, collapsible More Options (`context`, `analysisLang`, `depth`, `sourceAccess`), concise 1-pass fenced JSON prompt builder, and tolerant JSON/truncation import with a short continue prompt.
+- Phase 2 **At-a-Glance** brief (`Core finding`, `Who wants what & how`, `What would change the conclusion`), calm **Conceptual analysis** status (`SOURCE_MODE=none`), Transit Model Map (horizontal 6-station Strategic line, 9-station vertical spine for Biopolitics and mobile), `Case file` filterable records, RTL-aware SVG `Connections` graph with gap filter, and `Evidence & notes` with non-auto-verifying 1-pass repair proposals and `"Keep as unsourced claim"` safe exit.
+- Phase 3 human review sign-off and local exports (Full Working Draft / Conceptual HTML, Verified Report HTML, Canonical JSON, Print).
+- Native `<dialog>` + `inert` overlays for the Record/Evidence Inspector side sheet, 1-Pass Repair dialog, and MVP Council & Roadmap (`0.1.0`) dialog.
+- Extracted `src/core/resolution-ledger.js` to eliminate the last `src/core/` circular dependency (`0` SCCs across `src/`).
+- Recorded validated decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
+
+### Changed
+- Reset declared product SemVer to `0.1.0` across `package.json`, `package-lock.json`, `index.html`, `README.md`, `docs/VERSIONING.md`, `docs/capability-authority-map.md`, and `docs/product-ui-execution-plan.md`, while preserving frozen internal contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`).
+- Adopted conventional human-facing model naming (**Strategic** & **Biopolitics**) across AR/EN/FR.
+- Decomposed the 10.9k-line `src/app.js` monolith into focused ES modules (`src/features/*`, `src/core/*`).
+
+### Removed
+- Cut the competing 4-step rail, First-Ride wizard, `Ctrl+K` command palette, legacy `.j-modal-back` overlays, and workspace/revision/editor modals from the MVP analyst chrome per owner validation (`a98`).
 
 ## v2.1.0-alpha.58
 

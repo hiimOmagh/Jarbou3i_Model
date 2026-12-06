@@ -5,7 +5,7 @@ await import("../src/strategic-schema-validator.js");
 await import("../src/contract-repair.js");
 const { reshapeStrategicSections, salvageStrategicAnalysis, validateStrategicAnalysis } = await import("../src/strategic-integrity.js");
 const fixture = JSON.parse(fs.readFileSync(new URL("../fixtures/sample-analysis-en.json", import.meta.url), "utf8"));
-const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+const promptSource = fs.readFileSync(new URL("../src/core/mvp-prompts.js", import.meta.url), "utf8");
 for (const language of ["ar", "en", "fr"]) {
   const localized = JSON.parse(fs.readFileSync(new URL(`../fixtures/sample-analysis-${language}.json`, import.meta.url), "utf8"));
   assert.equal(validateStrategicAnalysis(localized).ok, true, `${language} Strategic fixture failed runtime validation`);
@@ -32,8 +32,11 @@ unsafeUrl.evidence.items[0].source_url = "javascript:alert(1)";
 const unsafeResult = validateStrategicAnalysis(unsafeUrl);
 assert.equal(unsafeResult.ok, true, "reviewable invalid source URL should not destroy the draft");
 assert(unsafeResult.warnings.some((item) => item.code === "INVALID_SOURCE_URL"), "unsafe source URL was not surfaced");
-assert(/UNSOURCED MODEL SYNTHESIS[\s\S]{0,500}evidence_strength: 1/.test(appSource), "no-access prompt placeholder violates the canonical 1–5 evidence-strength range");
-assert(!/UNSOURCED MODEL SYNTHESIS[\s\S]{0,500}evidence_strength: 0/.test(appSource), "invalid zero-strength prompt example remains");
+assert(
+  promptSource.includes('SOURCE_MODE=conceptual: Do not cite URLs; set "sources": [].'),
+  "conceptual prompt mode must explicitly forbid fabricated URLs",
+);
+assert(!/evidence_strength:\s*0/.test(promptSource), "invalid zero-strength prompt example remains");
 
 // Free-tier drift: Strategic answers are salvaged, never rejected, never invented.
 const strategicDrift = (mutate) => {

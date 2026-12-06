@@ -1,0 +1,83 @@
+/* Honest epistemic publication gate and non-auto-verifying repair helper. */
+
+export function sourceUrl(value) {
+  if (!value) return "";
+  try {
+    const u = new URL(String(value).trim());
+    return ["https:", "http:"].includes(u.protocol) && u.hostname ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function isConceptualDraftAnalysis(analysis) {
+  if (!analysis) return false;
+  const ev = Array.isArray(analysis.evidence) ? analysis.evidence : [];
+  if (analysis.conceptualOnly && ev.length === 0) return true;
+  if (!ev.length) return Boolean(analysis.conceptualOnly);
+  return Boolean(analysis.conceptualOnly) && ev.every((item) => !sourceUrl(item.url));
+}
+
+export function computeGate(analysis, humanApproved = false) {
+  if (!analysis) {
+    return {
+      mode: "empty",
+      verified: 0,
+      waived: 0,
+      unverified: 0,
+      disputed: 0,
+      openNotes: 0,
+      totalSrc: 0,
+      blockers: 0,
+    };
+  }
+  const ev = Array.isArray(analysis.evidence) ? analysis.evidence : [];
+  const verified = ev.filter((e) => e.status === "verified" && sourceUrl(e.url)).length;
+  const waived = ev.filter((e) => e.status === "waived").length;
+  const disputed = ev.filter((e) => e.status === "disputed").length;
+  const unverified = ev.length - verified - waived - disputed;
+  const openNotes = (analysis.notes || []).filter((n) => n.disposition === "open").length;
+
+  if (isConceptualDraftAnalysis(analysis)) {
+    return {
+      mode: "conceptual",
+      verified: 0,
+      waived: 0,
+      unverified: 0,
+      disputed: 0,
+      openNotes,
+      totalSrc: 0,
+      blockers: 0,
+    };
+  }
+
+  const blockers = unverified + disputed + openNotes;
+  const mode = blockers > 0 ? "needs_check" : (humanApproved === analysis ? "approved" : "eligible");
+  return {
+    mode,
+    verified,
+    waived,
+    unverified,
+    disputed,
+    openNotes,
+    totalSrc: ev.length,
+    blockers,
+  };
+}
+
+export function applyRepairPatchToAnalysis(analysis, patchData) {
+  if (!analysis || !patchData || typeof patchData !== "object") return 0;
+  let proposals = 0;
+  const updates = Array.isArray(patchData.evidence_updates) ? patchData.evidence_updates : [];
+  updates.forEach((u) => {
+    const ev = (analysis.evidence || []).find((x) => x.id === u?.id);
+    const valid = sourceUrl(u?.url);
+    if (ev && valid) {
+      ev.proposedUrl = valid;
+      if (u.date) ev.date = String(u.date);
+      // Never auto-verify from AI patch; human must inspect & click Verify with link.
+      proposals += 1;
+    }
+  });
+  return proposals;
+}

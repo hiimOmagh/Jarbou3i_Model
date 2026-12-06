@@ -3,548 +3,166 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Jarbou3i Model — Strategic and Biopolitical Analysis</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="description" content="Trace who wants what, and how lives are governed, with your own AI assistant. For anyone who wants to understand a story in the news, in Arabic, English and French." />
+<title>Jarbou3i — Strategic &amp; Biopolitics Analysis</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="description" content="Break down complex topics with your own AI assistant and separate AI claims from verified evidence, in Arabic, English, and French." />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#142440" />
 <meta name="color-scheme" content="light dark" />
-<meta property="og:title" content="Jarbou3i Model — Strategic and Biopolitical Analysis" />
-<meta property="og:description" content="Trace who wants what, and how lives are governed, with your own AI assistant. For anyone who wants to understand a story in the news, in Arabic, English and French." />
+<meta property="og:title" content="Jarbou3i — Strategic &amp; Biopolitics Analysis" />
+<meta property="og:description" content="Break down complex topics with your own AI assistant and separate AI claims from verified evidence, in Arabic, English, and French." />
 <meta property="og:type" content="website" />
 <meta name="twitter:card" content="summary" />
-<meta name="app-version" content="2.1.0-alpha.58" />
+<meta name="app-version" content="0.1.0" />
 <link rel="stylesheet" href="src/styles.css" />
 <link rel="stylesheet" href="src/ui/kernel.css" />
-<link rel="stylesheet" href="src/ui/shell.css" />
-<link rel="stylesheet" href="src/ui/flow.css" />
-<link rel="stylesheet" href="src/ui/case.css" />
-<link rel="stylesheet" href="src/ui/work.css" />
-<link rel="stylesheet" href="src/ui/editor.css" />
-  <link rel="stylesheet" href="src/ui/commit.css" />
-  <link rel="stylesheet" href="src/ui/exchange.css" />
-  <link rel="stylesheet" href="src/ui/dialog.css" />
-  <link rel="stylesheet" href="src/ui/reference.css" />
-  <link rel="stylesheet" href="src/ui/section.css" />
-  <link rel="stylesheet" href="src/ui/evidence.css" />
-  <link rel="stylesheet" href="src/ui/engine.css" />
-  <link rel="stylesheet" href="src/ui/brief.css" />
-  <link rel="stylesheet" href="src/ui/connections.css" />
-<!-- Every module app.js imports at start, fetched at once (tests/static-check.mjs). -->
-<link rel="modulepreload" href="src/biopolitics-schema-validator.js" />
-<link rel="modulepreload" href="src/strategic-schema-validator.js" />
-<link rel="modulepreload" href="src/biopolitics-sample-i18n.js" />
-<link rel="modulepreload" href="src/core/provenance.js" />
-<link rel="modulepreload" href="src/biopolitics.js" />
-<link rel="modulepreload" href="src/ai-interchange.js" />
-<link rel="modulepreload" href="src/biopolitics-integrity.js" />
-<link rel="modulepreload" href="src/reference-ui.js" />
-<link rel="modulepreload" href="src/report-theme.js" />
-<link rel="modulepreload" href="src/json-parser.js" />
-<link rel="modulepreload" href="src/contract-repair.js" />
-<link rel="modulepreload" href="src/core/platform-runtime.js" />
-<link rel="modulepreload" href="src/core/lens-registry.js" />
-<link rel="modulepreload" href="src/core/localization.js" />
+<link rel="stylesheet" href="src/ui/mvp.css" />
+<!-- Preload every static module imported at boot so the browser fetches them in one wave. -->
 <link rel="modulepreload" href="src/locales/ar.js" />
 <link rel="modulepreload" href="src/locales/en.js" />
 <link rel="modulepreload" href="src/locales/fr.js" />
-<link rel="modulepreload" href="src/core/persistence.js" />
+<link rel="modulepreload" href="src/core/mvp-parser.js" />
+<link rel="modulepreload" href="src/core/mvp-prompts.js" />
+<link rel="modulepreload" href="src/core/mvp-gate.js" />
+<link rel="modulepreload" href="src/core/mvp-export.js" />
+<link rel="modulepreload" href="src/core/platform-runtime.js" />
+<link rel="modulepreload" href="src/core/lens-registry.js" />
+<link rel="modulepreload" href="src/core/localization.js" />
 <link rel="modulepreload" href="src/core/performance.js" />
+<link rel="modulepreload" href="src/core/persistence.js" />
 <link rel="modulepreload" href="src/core/platform-state.js" />
 <link rel="modulepreload" href="src/core/render-regions.js" />
-<link rel="modulepreload" href="src/core/shell-preferences.js" />
-<link rel="modulepreload" href="src/core/short-text.js" />
-<link rel="modulepreload" href="src/features/application-shell.js" />
-<link rel="modulepreload" href="src/core/shell-navigation.js" />
-<link rel="modulepreload" href="src/features/command-palette.js" />
-<link rel="modulepreload" href="src/features/guided-flow.js" />
-<link rel="modulepreload" href="src/features/first-ride.js" />
-<link rel="modulepreload" href="src/features/example-ride.js" />
-<link rel="modulepreload" href="src/core/results-orientation.js" />
-<link rel="modulepreload" href="src/core/results-explanation.js" />
-<link rel="modulepreload" href="src/core/results-inspection.js" />
-<link rel="modulepreload" href="src/core/relationship-intelligence.js" />
-<link rel="modulepreload" href="src/core/evidence-intelligence.js" />
-<link rel="modulepreload" href="src/core/source-relations.js" />
-<link rel="modulepreload" href="src/core/evidence-traceability.js" />
-<link rel="modulepreload" href="src/core/evidence-review-plan.js" />
+<link rel="modulepreload" href="src/features/topic-starters.js" />
+<link rel="modulepreload" href="src/features/svg-connections.js" />
+<link rel="modulepreload" href="src/features/phase-ask.js" />
+<link rel="modulepreload" href="src/features/phase-explore.js" />
+<link rel="modulepreload" href="src/features/phase-export.js" />
+<link rel="modulepreload" href="src/features/mvp-dialogs.js" />
 <link rel="modulepreload" href="src/lenses/strategic/adapter.js" />
 <link rel="modulepreload" href="src/lenses/biopolitical/adapter.js" />
-<link rel="modulepreload" href="src/core/canonical-json.js" />
-<link rel="modulepreload" href="src/core/workspace-contract.js" />
-<link rel="modulepreload" href="src/core/review-ledger.js" />
-<link rel="modulepreload" href="src/core/resolution-transaction.js" />
-<link rel="modulepreload" href="src/core/workspace-storage.js" />
-<link rel="modulepreload" href="src/core/canonical-editor.js" />
-<link rel="modulepreload" href="src/core/recovery-journal.js" />
-<link rel="modulepreload" href="src/core/research-dossier.js" />
-<link rel="modulepreload" href="src/core/promotion.js" />
-<link rel="modulepreload" href="src/core/source-prompt-budget.js" />
-<link rel="modulepreload" href="src/core/revision-history.js" />
-<link rel="modulepreload" href="src/strategic-integrity.js" />
-<link rel="modulepreload" href="src/core/storage-health.js" />
 <link rel="preload" as="image" href="assets/jarbou3i-mascot-192.png" fetchpriority="high" />
 </head>
 <body>
-<noscript><div style="margin:24px;padding:16px;border:1px solid #c8d4e5;border-radius:16px;background:#fff;color:#122033;font-family:system-ui,sans-serif">Jarbou3i Model requires JavaScript to run locally in your browser.</div></noscript>
-<div class="app">
-  <div class="j-root j-shell" id="appShell">
-  <a class="j-skip" href="#workflowPanel" data-i18n="skipToWorkspace">انتقل إلى مساحة العمل</a>
-  <header class="j-shell-top" id="appHeader">
-    <div class="j-shell-brand">
-      <img src="assets/jarbou3i-mascot-192.png" width="40" height="40" decoding="async" alt="">
-      <span class="j-shell-mark" lang="en" translate="no">Jarbou3i</span>
-      <div class="j-shell-brand-text">
-        <h1 data-i18n="appTitle">التحليل الاستراتيجي وتحليل السياسة الحيوية</h1>
-        <p class="j-shell-lead" data-i18n="appSubtitle">تتبّع من يريد ماذا، وكيف تُحكم حياة الناس، بمساعدك الذكي. لكل من يريد أن يفهم ما وراء خبر، لا للباحثين والصحفيين وحدهم.</p>
-      </div>
-    </div>
-    <span class="j-shell-case" id="shellCaseTitle" hidden></span>
-    <div class="j-shell-cluster">
-      <span class="j-chip" id="lensContext" aria-live="polite"><span id="lensContextLabel">العدسة الاستراتيجية</span></span>
-      <button class="j-btn" id="commandPaletteBtn" type="button" aria-haspopup="dialog" aria-controls="commandPalette" aria-keyshortcuts="Control+K Meta+K" data-i18n-title="commandPalette">
-        <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><span data-i18n="commandPalette">الأوامر</span><kbd class="j-kbd" aria-hidden="true">Ctrl K</kbd>
-      </button>
-      <div class="j-seg" role="radiogroup" aria-label="Language selector" id="languageSegment"><button id="langAr" type="button" role="radio" aria-checked="true" tabindex="0">عربي</button><button id="langEn" type="button" role="radio" aria-checked="false" tabindex="-1">EN</button><button id="langFr" type="button" role="radio" aria-checked="false" tabindex="-1">FR</button></div>
-      <button class="j-btn j-shell-display" data-size="icon" id="displayMenuBtn" type="button" popovertarget="displayMenu" data-i18n-title="displayMenu" title="القائمة" aria-label="القائمة">
-        <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>
-      </button>
-      <div class="j-shell-tools" id="displayMenu" popover role="group" aria-labelledby="displayMenuBtn">
-        <button class="j-btn" id="menuCommandsBtn" type="button">
-          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><span class="j-shell-tool-name" data-i18n="commandPalette">الأوامر</span>
-        </button>
-        <button class="j-btn" id="densityBtn" type="button" aria-pressed="false" title="تبديل كثافة العرض">
-          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="j-shell-tool-name" data-i18n="densityName">الكثافة</span><span id="densityLabel">مريح</span>
-        </button>
-        <button class="j-btn" id="textStyleBtn" type="button" aria-pressed="false" title="اختصار النص">
-          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg><span class="j-shell-tool-name" data-i18n="textStyleName">نمط النص</span><span id="textStyleLabel">كامل</span>
-        </button>
-        <button class="j-btn" data-size="icon" id="themeBtn" type="button" title="تبديل الوضع" aria-label="تبديل الوضع" aria-pressed="false" data-i18n-title="themeTitle"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg><span class="j-shell-tool-name" data-i18n="themeName">الوضع</span></button>
-      </div>
-      <button class="j-status j-save-light" id="workspaceSaveState" type="button" data-state="empty" data-tone="idle" aria-haspopup="dialog" aria-controls="workspaceDialog">لا توجد مساحة محفوظة</button>
-    </div>
-  </header>
+<noscript><div style="margin:24px;padding:16px;border:1px solid #c8d4e5;border-radius:16px;background:#fff;color:#122033;font-family:system-ui,sans-serif">Jarbou3i requires JavaScript to run locally in your browser.</div></noscript>
+<div class="j-root">
+  <div id="appShell">
+    <a class="j-skip" href="#mainContent" id="skipLink">انتقل إلى مساحة العمل</a>
 
-  <div class="j-shell-bar" id="workspaceBar">
-    <nav class="j-shell-nav" id="workspaceNav" aria-label="التنقل في مساحة العمل">
-      <button class="j-shell-phase" type="button" data-shell-nav="workflow" aria-current="step">
-        <span class="j-shell-phase-index" aria-hidden="true">01</span>
-        <span class="j-shell-phase-copy"><strong data-i18n="workspaceSectionSetup">الإعداد</strong><small data-i18n="workspaceSectionSetupHint">حدّد الموضوع واستورد التحليل</small></span>
-      </button>
-      <button class="j-shell-phase" type="button" data-shell-nav="engine">
-        <span class="j-shell-phase-index" aria-hidden="true">02</span>
-        <span class="j-shell-phase-copy"><strong data-i18n="workspaceSectionModel">النموذج</strong><small data-i18n="workspaceSectionModelHint">افهم البنية التحليلية</small></span>
-      </button>
-      <button class="j-shell-phase" id="reviewNavShortcut" type="button" data-shell-nav="review" disabled>
-        <span class="j-shell-phase-index" aria-hidden="true">03</span>
-        <span class="j-shell-phase-copy"><strong data-i18n="workspaceSectionReview">المراجعة</strong><small data-i18n="workspaceSectionReviewHint">افحص النتيجة والأدلة</small></span>
-      </button>
-    </nav>
-    <span class="j-status j-shell-trust" data-tone="ok" data-i18n="localProcessing">المعالجة محليًا في المتصفح</span>
-    <button class="j-btn j-shell-next" data-variant="primary" id="shellNextAction" type="button">
-      <span class="j-shell-next-copy"><small data-i18n="nextActionLabel">الإجراء التالي</small><strong id="shellNextActionLabel">ابدأ بالموضوع</strong></span>
-      <svg class="j-icon" data-flip viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button>
-    <div class="j-sr-only" id="shellAnnouncement" role="status" aria-live="polite" aria-atomic="true"></div>
+    <header class="j-shell-top">
+      <div class="j-shell-bar">
+        <div class="j-brand">
+          <img src="assets/jarbou3i-mascot-192.png" width="40" height="40" decoding="sync" alt="" />
+          <span class="j-brand-mark" lang="en" translate="no">Jarbou3i</span>
+          <div class="j-brand-text">
+            <h1 id="tAppTitle">التحليل الاستراتيجي والسياسة الحيوية</h1>
+            <p class="j-brand-lead" id="tAppSubtitle">افهم من يملك القرار، وما الذي يريده، وما الدليل الفعلي خلف الادعاءات.</p>
+          </div>
+        </div>
+
+        <div class="j-shell-actions">
+          <div class="j-seg" role="radiogroup" aria-label="اللغة" id="langSeg">
+            <button type="button" id="langAr" data-lang="ar" role="radio" aria-checked="true" tabindex="0">عربي</button>
+            <button type="button" id="langEn" data-lang="en" role="radio" aria-checked="false" tabindex="-1">EN</button>
+            <button type="button" id="langFr" data-lang="fr" role="radio" aria-checked="false" tabindex="-1">FR</button>
+          </div>
+
+          <div class="j-menu-wrap">
+            <button class="j-btn" data-size="icon" id="btnMenu" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="displayMenu">
+              <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+            </button>
+            <div class="j-menu-pop" id="displayMenu" hidden>
+              <div>
+                <span class="j-label j-menu-label" id="tThemeLabel">المظهر</span>
+                <div class="j-seg j-menu-seg" role="radiogroup" aria-labelledby="tThemeLabel" id="themeSeg">
+                  <button type="button" id="btnThemeLight" role="radio" aria-checked="true" tabindex="0">نهاري</button>
+                  <button type="button" id="btnThemeDark" role="radio" aria-checked="false" tabindex="-1">ليلي</button>
+                </div>
+              </div>
+              <button class="j-btn" data-size="sm" id="btnMenuExample" type="button">تصفّح مثالًا جاهزًا</button>
+              <div class="j-menu-sep" role="separator"></div>
+              <button class="j-btn" data-size="sm" data-variant="ghost" id="btnMenuCouncil" type="button">قرارات المجلس وخطة MVP (0.1.0)</button>
+              <div class="j-menu-version" id="tMenuVersion" dir="ltr">v0.1.0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="j-phase-bar" id="phaseBar" aria-label="مراحل العمل">
+        <div class="j-phase-inner">
+          <div class="j-phases" id="phaseNav">
+            <button class="j-phase-pill" type="button" data-phase="1" aria-current="step" data-done="false">
+              <span class="j-phase-ring"></span><span id="tPhase1">1. اسأل</span>
+            </button>
+            <span class="j-phase-connector" id="conn12" data-ridden="false"></span>
+            <button class="j-phase-pill" type="button" data-phase="2" data-done="false">
+              <span class="j-phase-ring"></span><span id="tPhase2">2. استكشف</span>
+            </button>
+            <span class="j-phase-connector" id="conn23" data-ridden="false"></span>
+            <button class="j-phase-pill" type="button" data-phase="3" data-done="false">
+              <span class="j-phase-ring"></span><span id="tPhase3">3. صدّر</span>
+            </button>
+          </div>
+          <div class="j-phase-summary" id="tPhaseSummary">سؤال واحد ← ردّ من مساعدك ← مراجعة موثّقة</div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="j-main" id="mainContent" tabindex="-1">
+      <div id="regionHost"></div>
+    </main>
   </div>
-  <dialog class="j-dialog" id="commandPalette" aria-labelledby="commandPaletteTitle">
-    <div class="j-field">
-      <label for="commandPaletteInput" id="commandPaletteTitle" data-i18n="commandPalette">الأوامر</label>
-      <input class="j-input" id="commandPaletteInput" type="text" role="combobox" aria-expanded="true" aria-controls="commandPaletteList" aria-autocomplete="list" autocomplete="off" spellcheck="false" data-i18n-placeholder="commandPalettePlaceholder" placeholder="اكتب أمرًا أو اسم قسم">
+
+  <div class="j-toast" id="toast" role="status" aria-live="polite" data-open="false"></div>
+
+  <dialog class="j-dialog" id="inspectorDialog" data-sheet="side" aria-labelledby="inspTitle">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <div>
+          <span class="j-rec-id" id="inspId"></span>
+          <h2 class="j-title j-dialog-title" id="inspTitle">Inspector</h2>
+        </div>
+        <button class="j-btn" data-size="icon" type="button" id="btnCloseInsp" aria-label="إغلاق">
+          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="j-dialog-body" id="inspBody" tabindex="0"></div>
+      <div class="j-dialog-foot" id="inspFoot"></div>
     </div>
-    <ul class="j-listbox" id="commandPaletteList" role="listbox" aria-labelledby="commandPaletteTitle"></ul>
-    <p id="commandPaletteEmpty" hidden data-i18n="commandPaletteEmpty">لا يوجد أمر مطابق</p>
   </dialog>
-  </div>
 
-  <main class="shell">
-    <div class="j-root j-life-banners" id="lifeBanners" hidden></div>
-    <section class="j-root j-ride" id="firstRide" aria-labelledby="rideTitle" hidden>
-      <button class="j-ride-skip" id="rideSkip" type="button" data-i18n="rideSkip">تخطَّ</button>
-      <div class="j-ride-head">
-        <h2 id="rideTitle" tabindex="-1" data-i18n="rideTitle">من سؤال إلى تحليل يمكنك التحقق منه</h2>
-        <p data-i18n="rideLead">تتبّع من يريد ماذا، وكيف تُحكم حياة الناس. ثلاث محطات، مع مساعد الذكاء الاصطناعي الذي تستخدمه أصلًا. لا يغادر هذه الصفحة إلا ما تلصقه فيه.</p>
-        <div class="j-ride-doors">
-          <button class="j-btn" data-variant="primary" id="rideStart" type="button" data-i18n="rideStart">ابدأ بموضوعي</button>
-          <button class="j-btn" id="rideExample" type="button" data-i18n="rideExample">جرّب المثال أولًا</button>
-        </div>
+  <dialog class="j-dialog" id="repairDialog" aria-labelledby="repairTitle">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <h2 class="j-title" id="repairTitle">Repair</h2>
+        <button class="j-btn" data-size="icon" type="button" id="btnCloseRepair" aria-label="إغلاق">
+          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <ol class="j-ride-line" role="list">
-        <li class="j-ride-stop" style="--j-i:0" aria-current="step"><span class="j-ride-ring" aria-hidden="true">1</span><span class="j-ride-name"><span data-i18n="rideAsk">اسأل</span><span class="j-ride-here" data-i18n="rideHere">أنت هنا</span></span><span class="j-ride-time" data-i18n="rideAskTime">دقيقة</span><p class="j-ride-text" data-i18n="rideAskText">يصبح موضوعك، في جملة واحدة، موجِّهًا دقيقًا.</p></li>
-        <li class="j-ride-stop" style="--j-i:1"><span class="j-ride-ring" aria-hidden="true">2</span><span class="j-ride-name" data-i18n="rideWrite">يكتب مساعدك</span><span class="j-ride-time" data-i18n="rideWriteTime">من 2 إلى 5 دقائق</span><p class="j-ride-text" data-i18n="rideWriteText">في ChatGPT أو Claude أو Gemini، بحسابك أنت.</p></li>
-        <li class="j-ride-stop" style="--j-i:2"><span class="j-ride-ring" aria-hidden="true">3</span><span class="j-ride-name" data-i18n="rideCheck">تحقّق</span><span class="j-ride-time" data-i18n="rideCheckTime">من 5 إلى 10 دقائق</span><p class="j-ride-text" data-i18n="rideCheckText">كل ادعاء بجانب أدلته، مع فحوص التطبيق. ويبقى الاعتماد التحريري مطلوبًا.</p></li>
-        <li class="j-ride-stop j-ride-end" style="--j-i:3"><span class="j-ride-ring" aria-hidden="true"></span><span class="j-ride-name" data-i18n="rideEnd">تقرير للمشاركة</span></li>
-      </ol>
-    </section>
-    <button type="button" class="j-btn" id="workflowDisclosure" aria-expanded="true" aria-controls="workflowPanel" data-i18n="setupEdit">تعديل الإعداد</button>
-    <section class="j-root j-flow" id="workflowPanel" aria-labelledby="flowStepTitle" tabindex="-1">
-      <div class="j-flow-guide" id="flowGuide" data-mood="idle">
-        <div class="j-flow-mascot">
-          <img src="assets/jarbou3i-mascot-192.png" width="72" height="72" decoding="sync" fetchpriority="high" alt="">
-          <p class="j-flow-say" id="flowSay">أخبرني بموضوعك في جملة واحدة، وسأحوّله إلى موجِّه دقيق لمساعدك الذكي.</p>
-        </div>
-        <ol class="j-flow-steps" role="list">
-          <li><button class="j-flow-step" type="button" data-flow-step="topic" aria-current="step"><span class="j-flow-step-n" aria-hidden="true">1</span><span data-i18n="flowStepTopic">الموضوع</span></button></li>
-          <li><button class="j-flow-step" type="button" data-flow-step="lens"><span class="j-flow-step-n" aria-hidden="true">2</span><span data-i18n="flowStepLens">العدسة</span></button></li>
-          <li><button class="j-flow-step" type="button" data-flow-step="settings"><span class="j-flow-step-n" aria-hidden="true">3</span><span data-i18n="flowStepSettings">الإعدادات</span></button></li>
-          <li><button class="j-flow-step" type="button" data-flow-step="prompt"><span class="j-flow-step-n" aria-hidden="true">4</span><span data-i18n="flowStepPrompt">الموجِّه</span></button></li>
-          <li><button class="j-flow-step" type="button" data-flow-step="answer"><span class="j-flow-step-n" aria-hidden="true">5</span><span data-i18n="flowStepAnswer">الإجابة</span></button></li>
-        </ol>
-        <div class="j-flow-more">
-          <button class="j-btn" id="loadSampleBtn" type="button" data-i18n="loadSample">جرّب مثالًا</button>
-          <button class="j-btn" data-variant="ghost" id="rideOpen" type="button" data-i18n="rideOpen">كيف يعمل</button>
-        </div>
+      <div class="j-dialog-body" id="repairBody" tabindex="0"></div>
+      <div class="j-dialog-foot">
+        <button class="j-btn" type="button" id="btnCancelRepair">إغلاق</button>
+        <button class="j-btn" data-variant="primary" type="button" id="btnApplyRepair">دمج المقترحات للمراجعة</button>
       </div>
-      <div class="j-flow-card">
-        <header class="j-flow-head">
-          <span class="j-sr-only" id="flowStepOf">الخطوة 1 من 5</span>
-          <h2 id="flowStepTitle" tabindex="-1">ما الذي تريد فهمه؟</h2>
-          <p id="flowStepHint">جملة واحدة واضحة تكفي. أضف المكان والفترة إن كانا مهمين.</p>
-        </header>
-        <div class="j-flow-panel" id="topicCard" data-flow-panel="topic">
-          <div class="j-field">
-            <label for="topicInput" data-i18n="topicLabel">موضوع التحليل</label>
-            <textarea id="topicInput" class="j-input j-flow-topic" data-i18n-placeholder="topicPlaceholder" placeholder="مثال: صعود اليمين المتطرف في أوروبا من 2022 إلى 2026"></textarea>
-          </div>
-          <button class="j-btn j-resume-work" id="resumeWork" type="button" hidden>عملك المحفوظ</button>
-          <div class="j-flow-examples">
-            <span data-i18n="flowExamplesLabel">جرّب مثالًا:</span>
-            <span class="j-flow-example-list" id="flowExamples"></span>
-          </div>
-          <div class="j-field">
-            <label for="timeframeInput" data-i18n="timeframeLabel">السياق الزمني/الجغرافي</label>
-            <input id="timeframeInput" class="j-input" type="text" data-i18n-placeholder="timeframePlaceholder" placeholder="اختياري: من 2022 إلى 2026، أوروبا" />
-          </div>
-          <details class="j-disclosure j-case-fold" id="caseFold">
-            <summary data-i18n="caseFold">ما الذي يشمله التحليل</summary>
-            <div class="j-case-fields">
-              <p class="j-flow-note" id="caseHelp" data-i18n="caseHelp">اختياري. بند واحد في كل سطر؛ وللمصطلح اكتبه ثم نقطتين ثم ما تقصده به. يُضاف إلى الموجِّه ويُحفظ على هذا الجهاز.</p>
-              <div class="j-field">
-                <label for="caseScopeIn" data-i18n="caseScopeIn">ضمن النطاق</label>
-                <textarea id="caseScopeIn" class="j-input" rows="2" aria-describedby="caseHelp"></textarea>
-              </div>
-              <div class="j-field">
-                <label for="caseScopeOut" data-i18n="caseScopeOut">خارج النطاق</label>
-                <textarea id="caseScopeOut" class="j-input" rows="2" aria-describedby="caseHelp"></textarea>
-              </div>
-              <div class="j-field">
-                <label for="caseTerms" data-i18n="caseTerms">مصطلحات موضع خلاف</label>
-                <textarea id="caseTerms" class="j-input" rows="2" aria-describedby="caseHelp"></textarea>
-              </div>
-              <div class="j-field">
-                <label for="caseLimits" data-i18n="caseLimits">حدود هذا البحث</label>
-                <textarea id="caseLimits" class="j-input" rows="2" aria-describedby="caseHelp"></textarea>
-              </div>
-              <div class="j-field">
-                <label for="caseDone" data-i18n="caseDone">يكتمل التحليل حين</label>
-                <textarea id="caseDone" class="j-input" rows="2" aria-describedby="caseDoneHelp"></textarea>
-                <p class="j-help" id="caseDoneHelp" data-i18n="caseDoneHelp">معيار واحد في كل سطر. تعلّم كلًّا منها متحقّقًا، مع سببك، في ملف القضية.</p>
-              </div>
-            </div>
-            <div id="caseStatus" role="status" aria-live="polite"></div>
-          </details>
-          <details class="j-disclosure j-case-fold" id="sourcesFold">
-            <summary data-i18n="sourcesFold">ملاحظاتك عن المصادر</summary>
-            <div class="j-case-fields">
-              <p class="j-flow-note" data-i18n="sourcesWhen">تُرسل إلى الذكاء الاصطناعي حين يكون وصول الذكاء الاصطناعي إلى المصادر (الخطوة 3) مصادر مقدمة في السياق.</p>
-              <div id="sourcesBody"></div>
-              <div id="sourcesFile"></div>
-              <div id="sourcesFileStatus" role="status" aria-live="polite"></div>
-              <div id="sourcesStatus" role="status" aria-live="polite"></div>
-            </div>
-          </details>
-        </div>
-        <div class="j-flow-panel" data-flow-panel="lens" hidden>
-          <div class="j-flow-choices" id="analysisLens" role="radiogroup" aria-label="عدسة التحليل">
-            <button class="j-flow-choice active" type="button" data-lens="strategic" role="radio" aria-checked="true" tabindex="0"><b data-i18n="lensStrategic">استراتيجي</b><span data-i18n="lensStrategicDesc">تنظر في من يريد ماذا، وكيف يسعى إليه، وكيف يبرّر ذلك، وماذا حدث.</span></button>
-            <button class="j-flow-choice" type="button" data-lens="biopolitical" role="radio" aria-checked="false" tabindex="-1"><b data-i18n="lensBiopolitical">السياسة الحيوية</b><span data-i18n="lensBiopoliticalDesc">تنظر في كيفية إدارة أجساد الناس والمؤسسات والبيانات الشخصية، وكيف يُصنَّف الناس، ومن يدفع الثمن.</span></button>
-          </div>
-          <p class="j-flow-note" id="analysisLensHint">الأهداف، اللاعبون الرئيسيون، الأساليب، الرواية المعلنة، النتائج، وكيف تتكيّف الأمور.</p>
-        </div>
-        <div class="j-flow-panel" data-flow-panel="settings" hidden>
-          <div class="j-flow-grid">
-            <div class="j-field j-mode-field">
-              <label for="promptMode" data-i18n="promptMode">نمط الموجِّه</label>
-              <select id="promptMode" class="j-input" aria-describedby="promptModeHelp"><option value="simple" data-i18n-option="modeSimple">مركّز</option><option value="expert" data-i18n-option="modeExpert">خبير</option><option value="research" data-i18n-option="modeResearch">بحثي</option></select>
-              <dl class="j-mode-help" id="promptModeHelp">
-                <dt data-i18n="modeSimple">مركّز</dt><dd data-i18n="modeSimpleHelp">أقصر إجابة: عناصر قليلة في كل قسم، وجملة واحدة لكل عنصر. للمساعدات التي تقطع الإجابات الطويلة.</dd>
-                <dt data-i18n="modeExpert">خبير</dt><dd data-i18n="modeExpertHelp">إجابة أطول: تضيف الأدلة والافتراضات وكيف تقود الأسباب إلى النتائج. للمساعدات التي تكتب إجابات طويلة.</dd>
-                <dt data-i18n="modeResearch">بحثي</dt><dd data-i18n="modeResearchHelp">أطول إجابة: تضيف أدلة من مصادر موثّقة، وأدلة مضادة، وما يبقى غير مؤكد. الأفضل حين يستطيع المساعد تصفّح الويب أو حين تقدّم المصادر بنفسك.</dd>
-              </dl>
-              <p class="j-flow-note" data-i18n="modeChoose">غير متأكد؟ ابدأ بالمركّز. انتقل إلى الخبير أو البحثي فقط إذا جاءت الإجابة ناقصة.</p>
-            </div>
-            <div class="j-field">
-              <label for="evidenceAccess" data-i18n="evidenceAccess">وصول الذكاء الاصطناعي إلى المصادر</label>
-              <select id="evidenceAccess" class="j-input"><option value="none" data-i18n-option="evidenceAccessNone">دون وصول — مسودة مفاهيمية</option><option value="provided" data-i18n-option="evidenceAccessProvided">مصادر مقدمة في السياق</option><option value="web" data-i18n-option="evidenceAccessWeb">بحث مباشر في الويب</option></select>
-            </div>
-            <div class="j-field">
-              <label for="analysisLang" data-i18n="analysisLang">لغة التحليل</label>
-              <select id="analysisLang" class="j-input" aria-describedby="analysisLangHint"><option value="ar" data-i18n-option="optionArabic">العربية</option><option value="en" data-i18n-option="optionEnglish">الإنجليزية</option><option value="fr" data-i18n-option="optionFrench">الفرنسية</option></select>
-              <p class="j-help" id="analysisLangHint" data-i18n="analysisLangHint">تحدّد اللغة التي يُطلب من الذكاء الاصطناعي كتابة التحليل بها.</p>
-            </div>
-          </div>
-          <div class="j-field" id="sourcesField" hidden>
-            <label for="sourcesInput" data-i18n="sourcesLabel">المصادر المقدمة</label>
-            <textarea id="sourcesInput" class="j-input" rows="4" data-i18n-placeholder="sourcesPlaceholder" placeholder="الصق المصادر التي يجب أن يعتمد عليها الذكاء الاصطناعي: العناوين والروابط والمقتطفات وأسماء الملفات التي ترفقها." aria-describedby="sourcesHelp"></textarea>
-            <p class="j-help" id="sourcesHelp" data-i18n="sourcesHelp">الصق نصوصًا أو روابط. أما ملف PDF أو أي ملف آخر فأرفقه أنت في محادثة مساعد الذكاء الاصطناعي، واذكر اسمه هنا مع الصفحة إن لزم. يطلب الموجِّه من المساعد قراءة كل ملف مرفق والاستشهاد به باسمه. هذا التطبيق لا يقرأ ملفات PDF.</p>
-            <p class="j-flow-note" id="sourcesSentCount" hidden></p>
-          </div>
-        </div>
-        <div class="j-flow-panel" data-flow-panel="prompt" hidden>
-          <ol class="j-flow-howto" role="list">
-            <li data-i18n="flowHowTo1">افتح مساعدك الذكي في تبويب آخر.</li>
-            <li data-i18n="flowHowTo2">الصق الموجِّه وأرسله.</li>
-            <li data-i18n="flowHowTo3">انتظر الإجابة كاملة ثم عد إلى هنا.</li>
-          </ol>
-          <div class="j-flow-row">
-            <button class="j-btn" data-variant="primary" data-size="lg" id="copyPromptBtn" type="button" data-i18n="copyPrompt">انسخ الموجِّه</button>
-            <button class="j-btn" id="previewPromptBtn" type="button" data-i18n="previewPrompt">معاينة الموجِّه</button>
-            <button class="j-btn hide" data-variant="ghost" id="editTopicBtn" type="button" data-i18n="editTopic">تعديل الموضوع</button>
-          </div>
-          <p class="j-note" data-tone="idle" id="topicStatus" role="status" aria-live="polite">أدخل موضوعًا واضحًا ثم انسخ الموجِّه إلى مساعدك المفضل.</p>
-          <section class="j-prompt-review" id="promptReview" aria-labelledby="promptReviewHead" hidden></section>
-        </div>
-        <div class="j-flow-panel" id="pasteCard" data-flow-panel="answer" hidden>
-          <div class="j-field">
-            <label for="jsonInput" data-i18n="jsonLabel">إجابة الذكاء الاصطناعي كاملة</label>
-            <textarea id="jsonInput" class="j-input j-flow-answer" dir="ltr" data-i18n-placeholder="jsonPlaceholder" placeholder="الصق الإجابة هنا…"></textarea>
-          </div>
-          <div class="j-field" id="continuationField" hidden>
-            <label for="continuationInput" data-i18n="continuationLabel">بقية إجابة الذكاء الاصطناعي</label>
-            <textarea id="continuationInput" class="j-input j-flow-answer" dir="ltr" data-i18n-placeholder="continuationPlaceholder"></textarea>
-          </div>
-          <div class="j-flow-row">
-            <button class="j-btn" data-variant="primary" data-size="lg" id="importBtn" type="button" disabled data-i18n="importAnalysis">استيراد التحليل</button>
-            <button class="j-btn" id="repairPromptBtn" type="button" disabled data-i18n="repairPrompt">نسخ موجِّه لإصلاحها</button>
-            <button class="j-btn" data-variant="ghost" id="clearJsonBtn" type="button" data-palette-skip data-i18n="clear">مسح</button>
-          </div>
-          <p class="j-note" data-tone="idle" id="jsonStatus" role="status" aria-live="polite">بانتظار إجابة الذكاء الاصطناعي.</p>
-          <ul class="j-audit-gaps" id="importGaps" hidden></ul>
-          <details class="j-disclosure" id="importAuditDetails" hidden>
-            <summary id="importAuditSummary">Import review details</summary>
-            <div class="j-audit-body" id="importAuditBody"></div>
-          </details>
-        </div>
-        <div class="j-flow-actions">
-          <button class="j-btn" data-variant="ghost" id="flowBack" type="button" hidden><svg class="j-icon" data-flip viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="flowBack">رجوع</span></button>
-          <button class="j-btn" data-variant="primary" id="flowNext" type="button"><span data-i18n="flowContinue">متابعة</span><svg class="j-icon" data-flip viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </div>
-      </div>
-    </section>
+    </div>
+  </dialog>
 
-    <section class="j-card" id="enginePanel" aria-labelledby="engineTitle">
-      <header class="j-card-head">
-        <div>
-          <h2 id="engineTitle" tabindex="-1" data-i18n="engineTitle">خريطة محرك التحليل</h2>
-          <p data-i18n="engineSubtitle">هذه ليست أزرارًا زائدة؛ هذه طبقات النموذج نفسها. بعد الاستيراد تصبح كل طبقة قابلة للفحص.</p>
-        </div>
-        <span class="j-status" data-tone="idle" id="analysisStateChip">لا يوجد تحليل بعد</span>
-      </header>
-      <ol class="j-engine-map" role="list" id="engineNav"></ol>
-    </section>
-
-    <section class="j-card hide" id="reviewPanel" aria-labelledby="reviewTitle" tabindex="-1">
-      <header class="j-card-head">
-        <div>
-          <h2 id="reviewTitle" data-i18n="reviewTitle" tabindex="-1">مراجعة التحليل الاستراتيجي</h2>
-        </div>
-      </header>
-      <div class="j-case">
-        <nav class="j-case-outline" id="reviewNav" aria-label="المخطط"></nav>
-        <div class="j-case-doc" id="reviewContent" tabindex="-1"></div>
+  <dialog class="j-dialog j-dialog-wide" id="councilDialog" aria-labelledby="councilTitle">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <h2 class="j-title" id="councilTitle">MVP Council</h2>
+        <button class="j-btn" data-size="icon" type="button" id="btnCloseCouncil" aria-label="إغلاق">
+          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <button class="j-btn j-case-return" id="caseOutlineReturn" type="button" hidden><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span data-i18n="caseOutlineReturn">العودة إلى المخطط</span></button>
-    </section>
-    <section class="j-root j-trip" id="rideTrip" aria-labelledby="tripTitle" hidden>
-      <div class="j-trip-say" aria-live="polite" aria-atomic="true">
-        <img src="assets/jarbou3i-mascot-192.png" width="40" height="40" decoding="async" alt="">
-        <h2 class="j-trip-title" id="tripTitle" tabindex="-1"></h2>
-        <p class="j-trip-text" id="tripText"></p>
+      <div class="j-dialog-body" id="councilBody" tabindex="0"></div>
+      <div class="j-dialog-foot">
+        <button class="j-btn" data-variant="primary" type="button" id="btnDoneCouncil">حسنًا</button>
       </div>
-      <div class="j-trip-foot">
-        <button class="j-btn" data-variant="primary" id="tripNext" type="button"></button>
-        <button class="j-btn" data-variant="ghost" id="tripLeave" type="button" data-i18n="tripLeave">مغادرة الجولة</button>
-        <span class="j-trip-where">
-          <ol class="j-trip-line" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
-          <span class="j-trip-count" id="tripCount"></span>
-        </span>
-      </div>
-    </section>
-  </main>
+    </div>
+  </dialog>
 </div>
-
-<div class="j-modal-back" id="modalBackdrop" aria-hidden="true">
-  <div class="j-root j-modal" id="modalDialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <h3 id="modalTitle">Preview</h3>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="modalClose" type="button" aria-label="Close preview"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <p class="j-modal-hint" id="modalHint" hidden></p>
-    <pre class="j-modal-pre" id="modalContent" tabindex="0" dir="auto"></pre>
-    <div class="j-modal-acts">
-      <button class="j-btn" data-variant="primary" id="modalCopy" type="button" data-i18n="copyShownText">نسخ النص المعروض</button>
-    </div>
-  </div>
-</div>
-<div class="j-modal-back" id="workspaceBackdrop" aria-hidden="true">
-  <section class="j-root j-modal" id="workspaceDialog" role="dialog" aria-modal="true" aria-labelledby="workspaceDialogTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <div><h3 id="workspaceDialogTitle">مساحات العمل المحلية</h3><p class="j-modal-hint" id="workspaceDialogHint">محفوظة على هذا الجهاز فقط.</p></div>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="workspaceClose" type="button" aria-label="Close workspaces"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="j-root j-life" id="workLife" hidden></div>
-    <div class="j-root j-ws">
-      <h4 class="j-ws-title" id="workspaceListTitle">مساحات العمل</h4>
-      <div class="j-ws-acts">
-        <button class="j-btn" id="workspaceExport" type="button" disabled>تصدير مساحة العمل</button>
-        <button class="j-btn" id="workspaceImport" type="button">استيراد حزمة</button>
-        <button class="j-btn" data-variant="ghost" id="workspaceProtectStorage" type="button">حماية التخزين</button>
-        <input class="j-sr-only" id="workspaceImportFile" type="file" accept="application/json,.json" aria-labelledby="workspaceImport" tabindex="-1" />
-      </div>
-      <p class="j-note" data-tone="idle" id="storageHealth" role="status" aria-live="polite"></p>
-      <p class="j-note" data-tone="idle" id="workspaceStatus" role="status" aria-live="polite"></p>
-      <div class="j-ws-list" id="workspaceList"></div>
-      <div class="j-ws-acts" data-tone="danger">
-        <button class="j-btn" data-variant="danger" id="workspaceResetCurrent" type="button" disabled>حذف الحالية</button>
-        <button class="j-btn" data-variant="danger" id="workspaceResetAll" type="button">إعادة ضبط الكل</button>
-      </div>
-    </div>
-    <div class="j-root j-ws">
-      <h4 class="j-ws-title" id="caseListTitle">القضايا</h4>
-      <div class="j-ws-acts">
-        <button class="j-btn" id="caseRestore" type="button">استعادة قضية من ملف</button>
-        <input class="j-sr-only" id="caseRestoreFile" type="file" accept="application/json,.json" aria-labelledby="caseRestore" tabindex="-1" />
-      </div>
-      <p class="j-note" data-tone="idle" id="caseListStatus" role="status" aria-live="polite"></p>
-      <div class="j-ws-list" id="caseList"></div>
-    </div>
-  </section>
-</div>
-<div class="j-modal-back" id="editorBackdrop" aria-hidden="true">
-  <section class="j-root j-modal" data-size="wide" id="editorDialog" role="dialog" aria-modal="true" aria-labelledby="editorTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <div><h3 id="editorTitle">Analysis editor</h3><p class="j-modal-hint" id="editorHint"></p></div>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="editorClose" type="button" aria-label="Close editor"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="j-root j-editor">
-      <section class="j-life-banner" data-tone="warn" id="editorRecovery" aria-labelledby="editorRecoveryTitle" hidden>
-        <p><strong id="editorRecoveryTitle">Unsaved recovery snapshot found</strong> <span id="editorRecoveryHint">It matches this exact saved draft.</span></p>
-        <div class="j-life-acts">
-          <button class="j-btn" data-variant="primary" id="editorRecoveryRestore" type="button">Restore snapshot</button>
-          <button class="j-btn" id="editorRecoveryDiscard" type="button">Discard snapshot</button>
-        </div>
-      </section>
-      <p class="j-editor-note" id="editorRecoveryState" role="status" aria-live="polite"></p>
-      <div class="j-editor-bar">
-        <button class="j-btn" data-variant="ghost" id="editorUndo" type="button" disabled>Undo</button>
-        <button class="j-btn" data-variant="ghost" id="editorRedo" type="button" disabled>Redo</button>
-        <span class="j-status" data-tone="idle" id="editorDirty" role="status" aria-live="polite">No unsaved changes</span>
-        <button class="j-btn" id="editorResolve" type="button" disabled>Review &amp; commit</button>
-        <button class="j-btn" data-variant="primary" id="editorSave" type="button" disabled>Save draft</button>
-      </div>
-      <div class="j-editor-grid">
-        <nav class="j-editor-nav" id="editorSections" aria-label="Analysis sections"></nav>
-        <div class="j-editor-main">
-          <div class="j-field">
-            <label class="j-label" id="editorFieldLabel" for="editorField"></label>
-            <p class="j-help j-mono" id="editorPath" dir="ltr"></p>
-            <textarea id="editorField" class="j-input j-mono j-editor-json" spellcheck="true" dir="ltr" aria-describedby="editorPath"></textarea>
-          </div>
-          <p class="j-note" data-tone="ok" id="editorFieldStatus" role="status" aria-live="polite"></p>
-          <div class="j-editor-errors" id="editorErrors" aria-live="polite"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-</div>
-<div class="j-modal-back" id="ledgerBackdrop" aria-hidden="true">
-  <section class="j-root j-modal" data-size="wide" id="ledgerDialog" role="dialog" aria-modal="true" aria-labelledby="ledgerTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <div><h3 id="ledgerTitle">Operational review ledger</h3><p class="j-modal-hint" id="ledgerHint"></p></div>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="ledgerClose" type="button" aria-label="Close review ledger"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="j-ledger">
-      <p class="j-modal-trust" id="ledgerTrust"></p>
-      <div class="j-field">
-        <label id="ledgerReviewerLabel" for="ledgerReviewer"></label>
-        <input class="j-input" id="ledgerReviewer" type="text" maxlength="120" autocomplete="name" aria-describedby="ledgerIdentityHint" />
-        <p class="j-help" id="ledgerIdentityHint"></p>
-      </div>
-      <div class="j-ledger-grid">
-        <section aria-labelledby="ledgerTasksTitle">
-          <div class="j-modal-sechead"><h4 id="ledgerTasksTitle"></h4><div class="j-ledger-counts" id="ledgerCounts"></div></div>
-          <div class="j-pick-list" id="ledgerTaskList"></div>
-        </section>
-        <section id="ledgerDecisionPanel" aria-labelledby="ledgerDecisionTitle">
-          <h4 id="ledgerDecisionTitle"></h4>
-          <div class="j-ledger-selected" id="ledgerSelectedTask"></div>
-          <div class="j-field"><label id="ledgerActionLabel" for="ledgerAction"></label><select class="j-input" id="ledgerAction"></select></div>
-          <div class="j-field"><label id="ledgerRationaleLabel" for="ledgerRationale"></label><textarea class="j-input" id="ledgerRationale" rows="4"></textarea></div>
-          <div class="j-ledger-waiver" id="ledgerWaiverFields" hidden>
-            <div class="j-field"><label id="ledgerWaiverScopeLabel" for="ledgerWaiverScope"></label><input class="j-input" id="ledgerWaiverScope" type="text" maxlength="240" /></div>
-            <div class="j-field"><label id="ledgerWaiverRiskLabel" for="ledgerWaiverRisk"></label><textarea class="j-input" id="ledgerWaiverRisk" rows="3"></textarea></div>
-            <div class="j-field"><label id="ledgerWaiverExpiryLabel" for="ledgerWaiverExpiry"></label><input class="j-input" id="ledgerWaiverExpiry" type="datetime-local" /></div>
-          </div>
-          <p class="j-note" data-tone="idle" id="ledgerStatus" role="status" aria-live="polite"></p>
-          <div class="j-modal-acts"><button class="j-btn" data-variant="primary" id="ledgerApply" type="button"></button><button class="j-btn" id="ledgerExport" type="button"></button></div>
-          <details class="j-disclosure j-ledger-history"><summary id="ledgerHistorySummary"></summary><ol id="ledgerHistory"></ol><p class="j-note" data-tone="idle" id="ledgerHistoryEmpty" hidden></p></details>
-        </section>
-      </div>
-    </div>
-  </section>
-</div>
-<div class="j-modal-back" id="revisionBackdrop" aria-hidden="true">
-  <section class="j-root j-modal" data-size="wide" id="revisionDialog" role="dialog" aria-modal="true" aria-labelledby="revisionTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <div><h3 id="revisionTitle">Revision history</h3><p class="j-modal-hint" id="revisionHint"></p></div>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="revisionClose" type="button" aria-label="Close revision history"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="j-root j-commit">
-      <p class="j-modal-trust" id="revisionTrust"></p>
-      <div class="j-rev-grid">
-        <section class="j-rev-list" aria-labelledby="revisionListTitle">
-          <div class="j-modal-sechead"><h4 id="revisionListTitle"></h4><span class="j-chip" id="revisionCount"></span></div>
-          <div class="j-pick-list" id="revisionList"></div>
-        </section>
-        <section class="j-rev-compare" aria-labelledby="revisionCompareTitle">
-          <div class="j-modal-sechead"><h4 id="revisionCompareTitle"></h4><span class="j-chip" id="revisionChangeCount"></span></div>
-          <dl class="j-commit-facts" id="revisionMetadata"></dl>
-          <ol class="j-diff" role="list" id="revisionDiff"></ol>
-          <p class="j-note" data-tone="warn" id="revisionBlocked" role="status" aria-live="polite" hidden></p>
-          <p class="j-note" data-tone="idle" id="revisionStatus" role="status" aria-live="polite"></p>
-          <div class="j-modal-acts"><button class="j-btn" data-variant="primary" id="revisionRestore" type="button" disabled></button></div>
-        </section>
-      </div>
-    </div>
-  </section>
-</div>
-<div class="j-modal-back" id="resolutionBackdrop" aria-hidden="true">
-  <section class="j-root j-modal" data-size="wide" id="resolutionDialog" role="dialog" aria-modal="true" aria-labelledby="resolutionTitle" tabindex="-1">
-    <div class="j-modal-head">
-      <div><h3 id="resolutionTitle">Resolution transaction</h3><p class="j-modal-hint" id="resolutionHint"></p></div>
-      <button class="j-btn" data-variant="ghost" data-size="icon" id="resolutionClose" type="button" aria-label="Close resolution transaction"><svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="j-root j-commit">
-      <p class="j-modal-trust" id="resolutionTrust"></p>
-      <dl class="j-commit-facts" id="resolutionSummary"></dl>
-      <section class="j-rev-compare" aria-labelledby="resolutionDiffTitle">
-        <div class="j-modal-sechead"><h4 id="resolutionDiffTitle"></h4><span class="j-chip" id="resolutionChangeCount"></span></div>
-        <ol class="j-diff" role="list" id="resolutionDiff"></ol>
-      </section>
-      <div class="j-commit-approve">
-        <div class="j-field"><label id="resolutionReviewerLabel" for="resolutionReviewer"></label><input class="j-input" id="resolutionReviewer" type="text" maxlength="120" autocomplete="name" /></div>
-        <div class="j-field"><label id="resolutionRationaleLabel" for="resolutionRationale"></label><textarea class="j-input" id="resolutionRationale" rows="4" maxlength="2000"></textarea></div>
-        <label class="j-commit-confirm"><input id="resolutionConfirm" type="checkbox" /><span id="resolutionConfirmLabel"></span></label>
-      </div>
-      <p class="j-note" data-tone="idle" id="resolutionStatus" role="status" aria-live="polite"></p>
-      <div class="j-modal-acts"><button class="j-btn" data-variant="primary" id="resolutionCommit" type="button" disabled></button></div>
-    </div>
-  </section>
-</div>
-<div class="j-toast" id="toast" role="status" aria-live="polite" data-open="false"></div>
-
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

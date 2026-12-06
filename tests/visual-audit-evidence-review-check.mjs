@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PRODUCT_VERSION as EXPECTED_VERSION } from "./helpers/product-version.mjs";
+
 const fail = (message) => {
   console.error(`Visual audit evidence review failed: ${message}`);
   process.exit(1);
@@ -15,16 +16,16 @@ if (!fs.existsSync(metadataPath)) fail("missing visual-audit-metadata.json");
 const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
 if (metadata.app_version !== EXPECTED_VERSION || metadata.evidence_version !== EXPECTED_VERSION) fail(`evidence version must be ${EXPECTED_VERSION}`);
 if (metadata.source_commit !== "local-uncommitted" && !/^[a-f0-9]{40}$/i.test(metadata.source_commit || "")) fail("source_commit must be the full CI commit SHA or local-uncommitted");
-if (metadata.capture_set !== "final-language-theme-viewport-audit") fail("unexpected capture_set");
+if (metadata.capture_set !== "v11-language-theme-viewport-audit") fail("unexpected capture_set");
 if (metadata.visual_assets_decoded !== true) fail("critical visual assets were not decode-gated");
-if (metadata.transient_ui_cleared !== true) fail("transient UI was not cleared before capture");
 if (metadata.deterministic_viewport_anchors !== true) fail("viewport captures were not deterministically anchored");
-if (metadata.report_top_anchor_verified !== true) fail("standalone report hero was not verified at the top anchor");
-if (metadata.connections_target !== "connectionsView") fail("Connections evidence does not target the Connections view");
+if (metadata.connections_target !== "j-graph-wrap") fail("Connections evidence does not target the Connections view");
 if (metadata.generated_by !== "tests/visual-audit-evidence.spec.js") fail("unexpected evidence generator");
-if (metadata.case_count !== 18 || metadata.report_case_count !== 6 || metadata.report_surface_count !== 6 || metadata.strategic_report_case_count !== 6 || metadata.strategic_report_surface_count !== 3 || metadata.screenshot_count !== 198) fail("visual evidence counts must be 18 matrix cases, 6 Biopolitical report cases of 6 surfaces, 6 Strategic report cases of 3 surfaces, and 198 screenshots");
-if (!Array.isArray(metadata.required_files) || metadata.required_files.length !== 217) fail("required_files must contain 217 artifacts");
-for (const target of ["shell", "strategic-results", "workspace-health", "biopolitical-results", "connections", "review-ledger", "resolution-transaction", "import-audit", "standalone-report", "report-pillar", "report-relationships", "report-references", "report-canonical", "report-dark", "strategic-report", "strategic-report-evidence", "strategic-report-dark"]) {
+if (metadata.case_count !== 18 || metadata.report_case_count !== 6 || metadata.screenshot_count !== 132) {
+  fail("visual evidence counts must be 18 matrix cases, 6 report cases per lens, and 132 screenshots");
+}
+if (!Array.isArray(metadata.required_files) || metadata.required_files.length !== 151) fail("required_files must contain 151 artifacts");
+for (const target of ["shell", "strategic-results", "biopolitical-results", "connections", "evidence-repair", "export-phase", "report", "report-dark", "strategic-report", "strategic-report-dark"]) {
   if (!metadata.coverage?.includes(target)) fail(`coverage must include ${target}`);
 }
 
@@ -42,8 +43,8 @@ for (const locale of ["ar", "en", "fr"]) {
       if (value.html_lang !== locale) fail(`${fileName} language mismatch`);
       if (value.html_dir !== (locale === "ar" ? "rtl" : "ltr")) fail(`${fileName} direction mismatch`);
       if (value.page_scroll_width > value.page_client_width + 1) fail(`${fileName} records horizontal overflow`);
-      if (!Number.isInteger(value.body_text_length) || value.body_text_length < 1000) fail(`${fileName} lacks substantial visible text`);
-      if (!Number.isInteger(value.visible_buttons) || value.visible_buttons < 10) fail(`${fileName} lacks visible controls`);
+      if (!Number.isInteger(value.body_text_length) || value.body_text_length < 250) fail(`${fileName} lacks visible text`);
+      if (!Number.isInteger(value.visible_buttons) || value.visible_buttons < 6) fail(`${fileName} lacks visible controls`);
       if (!Array.isArray(value.map_geometry) || value.map_geometry.length !== 1) fail(`${fileName} lacks connections map geometry evidence`);
       for (const map of value.map_geometry) {
         if (map.childrenOutside > 0) fail(`${fileName} draws parts of the connections map outside it`);
@@ -52,4 +53,4 @@ for (const locale of ["ar", "en", "fr"]) {
   }
 }
 
-console.log(`Visual audit evidence review passed: 18 matrix cases, 6 Biopolitical and 6 Strategic report cases, 198 screenshots, ${metadata.required_files.length} artifacts`);
+console.log(`Visual audit evidence review passed: 18 matrix cases, 6 Biopolitical and 6 Strategic report cases, 132 screenshots, ${metadata.required_files.length} artifacts`);

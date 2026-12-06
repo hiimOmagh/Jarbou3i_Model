@@ -18,7 +18,7 @@ export const CONTRACTS = Object.freeze({
     (el) => (el.tagName !== "BUTTON" || el.hasAttribute("type") ? null : "a <button> needs a type"),
     (el) => (named(el) ? null : "needs an accessible name"),
     oneOf("data-variant", ["primary", "ghost", "danger"]),
-    oneOf("data-size", ["lg", "icon"]),
+    oneOf("data-size", ["lg", "sm", "icon"]),
     (el) => (el.dataset.size !== "icon" || el.getAttribute("aria-label") ? null : "an icon-only button needs aria-label"),
   ],
   "j-seg": [
@@ -35,7 +35,7 @@ export const CONTRACTS = Object.freeze({
     },
   ],
   "j-status": [
-    oneOf("data-tone", ["ok", "warn", "crit", "idle"], { required: true }),
+    oneOf("data-tone", ["ok", "warn", "crit", "idle", "signal"], { required: true }),
     (el) => (text(el) ? null : "needs text: colour and shape alone do not say the state"),
   ],
   "j-disclosure": [(el) => (el.tagName === "DETAILS" && el.querySelector(":scope > summary") ? null : "must be a <details> with a <summary>")],
@@ -47,8 +47,8 @@ export const CONTRACTS = Object.freeze({
     (el) => (el.tagName === "BUTTON" && el.hasAttribute("type") ? null : "must be a <button> with a type"),
     oneOf("aria-pressed", ["true", "false"], { required: true }),
   ],
-  "j-note": [oneOf("data-tone", ["ok", "warn", "crit", "idle"], { required: true })],
-  "j-chip": [oneOf("data-tone", ["ok", "warn", "crit"]), (el) => (text(el) ? null : "needs text")],
+  "j-note": [oneOf("data-tone", ["ok", "warn", "crit", "idle", "signal"], { required: true })],
+  "j-chip": [oneOf("data-tone", ["ok", "warn", "crit", "signal"]), (el) => (text(el) ? null : "needs text")],
   "j-field": [
     (el) => {
       const label = el.querySelector(":scope > label[for]");
@@ -156,6 +156,21 @@ const FREE_CLASSES = [
   "j-evi-phases", "j-evi-reason", "j-evi-tasks", "j-evi-seq", "j-evi-target",
   "j-conn", "j-conn-hop", "j-conn-all", "j-conn-map", "j-conn-side", "j-conn-arrow", "j-conn-centre", "j-conn-node",
   "j-conn-rel", "j-conn-layers", "j-conn-list", "j-conn-from", "j-conn-to", "j-conn-line", "j-conn-why", "j-conn-gaps", "j-conn-loose", "j-conn-act",
+  // v11 MVP layout and component helpers (src/ui/mvp.css)
+  "j-brand", "j-brand-mark", "j-brand-text", "j-brand-lead", "j-shell-actions", "j-menu-wrap", "j-menu-pop", "j-menu-label", "j-menu-seg", "j-menu-sep", "j-menu-version",
+  "j-phase-bar", "j-phase-inner", "j-phases", "j-phase-pill", "j-phase-ring", "j-phase-connector", "j-phase-summary",
+  "j-main", "j-platform-sec", "j-hero-sec", "j-hero-row", "j-hero-copy", "j-hero-sub", "j-display", "j-headline", "j-title", "j-code",
+  "j-starter-block", "j-starter-grid", "j-starter-item", "j-starter-meta", "j-starter-ring", "j-starter-ctx",
+  "j-setup-layout", "j-guide-rail", "j-mascot-speech", "j-guide-text", "j-rail-note", "j-rail-title", "j-rail-body",
+  "j-sec-head", "j-sec-subhead", "j-sec-note", "j-fieldset", "j-legend", "j-opts-grid", "j-textarea", "j-prompt-pre", "j-error-text", "j-select",
+  "j-choice-grid", "j-choice-card", "j-choice-desc", "j-more-opts", "j-sources-box", "j-sources-head", "j-source-row", "j-source-excerpt",
+  "j-btn-row", "j-chip-row", "j-banner-msg", "j-example-banner", "j-glance-head", "j-glance-title-wrap", "j-glance-title", "j-glance-grid", "j-glance-cell",
+  "j-map-wrap", "j-map-head", "j-map-line", "j-map-station", "j-map-track-row", "j-map-dot", "j-map-stretch", "j-map-name", "j-map-count", "j-map-check",
+  "j-tabs", "j-tab", "j-case-toolbar", "j-search-field", "j-layer-section", "j-layer-title", "j-layer-track", "j-layer-badge", "j-record", "j-record-top", "j-record-title", "j-record-detail", "j-record-actions", "j-ref-chip",
+  "j-graph-wrap", "j-graph-toolbar", "j-graph-svg", "j-graph-node", "j-conn-mobile-rail", "j-conn-grid", "j-conn-card", "j-conn-endpoints",
+  "j-ev-toolbar", "j-ev-list", "j-ev-card", "j-ev-top", "j-ev-title", "j-ev-url", "j-citing-row", "j-ev-details", "j-ev-facts", "j-notes-wrap", "j-notes-title", "j-note-top", "j-note-body",
+  "j-export-grid", "j-dialog-wide", "j-dialog-inner", "j-dialog-head", "j-dialog-title", "j-dialog-body", "j-dialog-foot",
+  "j-insp-detail", "j-insp-meta", "j-insp-label", "j-insp-chips", "j-insp-p", "j-insp-field", "j-repair-copy", "j-council-h3", "j-council-list",
 ];
 export const KERNEL_CLASSES = Object.freeze([...Object.keys(CONTRACTS), ...FREE_CLASSES].sort());
 

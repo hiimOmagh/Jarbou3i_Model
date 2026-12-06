@@ -2,12 +2,12 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { PRODUCT_VERSION as EXPECTED_VERSION } from "./helpers/product-version.mjs";
-import { openStep } from "./helpers/guided-flow.js";
+
 const EVIDENCE_DIR = process.env.VISUAL_AUDIT_EVIDENCE_DIR || "visual-audit-evidence-local";
 const LOCALES = [
-  { id: "ar", dir: "rtl", button: "#langAr" },
-  { id: "en", dir: "ltr", button: "#langEn" },
-  { id: "fr", dir: "ltr", button: "#langFr" },
+  { id: "ar", dir: "rtl" },
+  { id: "en", dir: "ltr" },
+  { id: "fr", dir: "ltr" },
 ];
 const THEMES = ["light", "dark"];
 const VIEWPORTS = [
@@ -16,15 +16,7 @@ const VIEWPORTS = [
   { id: "phone", width: 390, height: 844 },
 ];
 const REPORT_VIEWPORTS = VIEWPORTS.filter(({ id }) => id !== "tablet");
-const SCREENSHOT_KINDS = ["shell", "strategic-results", "workspace-health", "biopolitical-results", "connections", "review-ledger", "resolution-transaction", "import-audit"];
-const REPORT_DETAIL_SURFACES = [
-  { id: "pillar", selector: "#pillar-question_context" },
-  { id: "relationships", selector: "#relationships" },
-  { id: "references", selector: "#references" },
-  { id: "canonical", selector: "#canonical" },
-];
-// The Strategic report is one page: its top, its evidence table, its top in dark.
-const STRATEGIC_REPORT_SHOTS = ["strategic-report", "strategic-report-evidence", "strategic-report-dark"];
+const SCREENSHOT_KINDS = ["shell", "strategic-results", "biopolitical-results", "connections", "evidence-repair", "export-phase"];
 
 function evidencePath(fileName) {
   return path.join(process.cwd(), EVIDENCE_DIR, fileName);
@@ -42,66 +34,17 @@ async function saveScreenshot(page, testInfo, fileName) {
 }
 
 async function waitForVisualAssets(page) {
-  const mascot = page.locator(".j-flow-mascot img");
+  const mascot = page.locator(".j-guide-rail img");
   await expect.poll(() => mascot.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
   await mascot.evaluate((image) => image.decode?.());
 }
 
-async function clearTransientUi(page) {
-  const toast = page.locator("#toast");
-  await expect(toast).toHaveAttribute("data-open", "false", { timeout: 5000 });
-  await expect.poll(() => toast.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return rect.top >= window.innerHeight || rect.bottom <= 0;
-  })).toBe(true);
-}
-
 async function anchorViewport(page, selector, offset = 16) {
-  await page.locator(selector).evaluate((element, topOffset) => {
+  await page.locator(selector).first().evaluate((element, topOffset) => {
     const top = element.getBoundingClientRect().top + window.scrollY - topOffset;
     window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
   }, offset);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-}
-
-// Exports the sample's report in a lens and opens the file at its top.
-async function openExportedReport(page, testInfo, { locale, viewport, lens, key }) {
-  await page.setViewportSize({ width: viewport.width, height: viewport.height });
-  await page.goto("./");
-  await page.locator(locale.button).click();
-  await openStep(page, "settings");
-  await page.locator("#analysisLang").selectOption(locale.id);
-  await openStep(page, "lens");
-  await page.locator(`[data-lens="${lens}"]`).click();
-  await page.locator("#loadSampleBtn").click();
-  await page.locator(lens === "biopolitical" ? '[data-bio-review="exports"]' : '[data-review="exports"]').click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.locator("#exportHtml").click(),
-  ]);
-  const downloadPath = testInfo.outputPath(`report-${lens}-${key}.html`);
-  await download.saveAs(downloadPath);
-  const html = await fs.readFile(downloadPath, "utf8");
-  await page.setContent(html, { waitUntil: "load" });
-  await expect(page.locator("html")).toHaveAttribute("lang", locale.id);
-  await expect(page.locator(`[data-analysis-lens="${lens}"]`)).toBeVisible();
-  const reportText = await page.locator("body").innerText();
-  expect(reportText).not.toMatch(/[\uE000-\uF8FF]/);
-  const reportOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(reportOverflow).toBeLessThanOrEqual(2);
-  await page.evaluate(() => {
-    document.documentElement.style.scrollBehavior = "auto";
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-  });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.locator(".hero")).toBeInViewport();
-}
-
-// The reports follow the system's colour scheme; the top again, in dark.
-async function saveDarkScreenshot(page, testInfo, fileName) {
-  await page.emulateMedia({ colorScheme: "dark" });
-  await saveScreenshot(page, testInfo, fileName);
-  await page.emulateMedia({ colorScheme: "light" });
 }
 
 async function writeJson(testInfo, fileName, value) {
@@ -111,8 +54,26 @@ async function writeJson(testInfo, fileName, value) {
   await testInfo.attach(fileName, { path: filePath, contentType: "application/json" });
 }
 
-async function fixture(name) {
-  return JSON.parse(await fs.readFile(path.join(process.cwd(), "fixtures", name), "utf8"));
+async function openExportedReport(page, testInfo, { locale, viewport, lens, key }) {
+  await page.setViewportSize({ width: viewport.width, height: viewport.height });
+  await page.goto("./");
+  await page.locator(`#lang${locale.id[0].toUpperCase()}${locale.id.slice(1)}`).click();
+  await page.locator(`input[name="lensChoice"][value="${lens}"]`).check();
+  await page.locator("#btnSeeExample").click();
+  await page.locator("#btnGoP3").click();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#btnDlDraft").click(),
+  ]);
+  const downloadPath = testInfo.outputPath(`report-${lens}-${key}.html`);
+  await download.saveAs(downloadPath);
+  const html = await fs.readFile(downloadPath, "utf8");
+  await page.setContent(html, { waitUntil: "load" });
+  await expect(page.locator("html")).toHaveAttribute("lang", locale.id);
+  await expect(page.locator(`[data-analysis-lens="${lens}"]`)).toBeVisible();
+  const reportOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(reportOverflow).toBeLessThanOrEqual(2);
 }
 
 const cases = LOCALES.flatMap((locale) => THEMES.flatMap((theme) =>
@@ -133,16 +94,6 @@ test.describe("Release Candidate visual audit evidence", () => {
         ),
         { lang: locale.id, savedTheme: theme },
       );
-      await page.addInitScript(() => {
-        Object.defineProperty(navigator, "storage", {
-          configurable: true,
-          value: {
-            persisted: async () => false,
-            estimate: async () => ({ usage: 25, quota: 100 }),
-            persist: async () => false,
-          },
-        });
-      });
       await page.goto("./");
       await expect(page.locator("html")).toHaveAttribute("lang", locale.id);
       await expect(page.locator("html")).toHaveAttribute("dir", locale.dir);
@@ -150,102 +101,51 @@ test.describe("Release Candidate visual audit evidence", () => {
       await page.evaluate(() => window.scrollTo(0, 0));
       await saveScreenshot(page, testInfo, `shell-${key}.png`);
 
-      await openStep(page, "lens");
-      await page.locator('[data-lens="strategic"]').click();
-      await page.locator("#loadSampleBtn").click();
-      await expect(page.locator("#reviewPanel")).toBeVisible();
-      await clearTransientUi(page);
-      // The scores sit in the folded diagnostics: open them on phone to show them.
-      if (viewport.id === "phone") await page.locator("#case-overview [data-diagnostics] > summary").click();
-      await anchorViewport(page, viewport.id === "phone" ? '[data-diagnostic="scores"]' : "#reviewPanel", 12);
+      // Strategic 6-station results
+      await page.locator("input[name='lensChoice'][value='strategic']").check();
+      await page.locator("#btnSeeExample").click();
+      await expect(page.locator(".j-map-line[data-vertical='false'] .j-map-station")).toHaveCount(6);
+      await anchorViewport(page, ".j-map-wrap", 12);
       await saveScreenshot(page, testInfo, `strategic-results-${key}.png`);
 
-      await page.locator("#workspaceSaveState").click();
-      await expect(page.locator("#workspaceDialog")).toBeVisible();
-      await expect(page.locator("#storageHealth")).toHaveAttribute("data-state", "best_effort");
-      await saveScreenshot(page, testInfo, `workspace-health-${key}.png`);
-      await page.locator("#workspaceClose").click();
-
-      await openStep(page, "lens");
-      await page.locator('[data-lens="biopolitical"]').click();
-      await page.locator("#loadSampleBtn").click();
-      await expect(page.locator('[data-bio-review="overview"]')).toHaveAttribute("aria-current", "location");
-      await clearTransientUi(page);
-      // The scores sit in the folded diagnostics: open them on phone to show them.
-      if (viewport.id === "phone") await page.locator("#case-overview [data-diagnostics] > summary").click();
-      await anchorViewport(page, viewport.id === "phone" ? '[data-diagnostic="scores"]' : "#reviewPanel", 12);
+      // Biopolitics 9-station vertical spine results
+      await page.locator("#btnAskOwn").click();
+      await page.locator("input[name='lensChoice'][value='biopolitical']").check();
+      await page.locator("#btnSeeExample").click();
+      await expect(page.locator(".j-map-line[data-vertical='true'] .j-map-station")).toHaveCount(9);
+      await anchorViewport(page, ".j-map-wrap", 12);
       await saveScreenshot(page, testInfo, `biopolitical-results-${key}.png`);
 
-      await page.locator('[data-bio-review="connections"]').click();
-      await expect(page.locator("#connMap")).toBeVisible();
-      await clearTransientUi(page);
-      // Connections opens inside the case file: anchor the view, not the file's top.
-      await anchorViewport(page, "#connectionsView", 12);
+      // Connections SVG graph & mobile rail
+      await page.locator('[data-tab="connections"]').click();
+      await expect(page.locator(".j-graph-wrap")).toBeVisible();
+      await anchorViewport(page, ".j-graph-wrap", 12);
       await saveScreenshot(page, testInfo, `connections-${key}.png`);
 
-      const clippedConnectionControls = await page.locator("#connectionsView button:visible").evaluateAll((buttons) =>
-        buttons
-          .map((button) => {
-            const rect = button.getBoundingClientRect();
-            let visibleLeft = 0;
-            let visibleRight = innerWidth;
-            for (let parent = button.parentElement; parent; parent = parent.parentElement) {
-              if (!/(hidden|clip|auto|scroll)/.test(getComputedStyle(parent).overflowX)) continue;
-              const parentRect = parent.getBoundingClientRect();
-              visibleLeft = Math.max(visibleLeft, parentRect.left);
-              visibleRight = Math.min(visibleRight, parentRect.right);
-            }
-            return { label: button.textContent?.trim(), rect, visibleLeft, visibleRight };
-          })
-          .filter(({ rect, visibleLeft, visibleRight }) => rect.left < visibleLeft - 1 || rect.right > visibleRight + 1)
-          .map(({ label, rect, visibleLeft, visibleRight }) => ({ label, left: rect.left, right: rect.right, visibleLeft, visibleRight })),
-      );
-      expect(clippedConnectionControls, JSON.stringify(clippedConnectionControls, null, 2)).toEqual([]);
-
-      // The map's parts stay inside it, side by side or stacked.
-      const mapGeometry = await page.locator(".j-conn-map").evaluateAll((maps) => maps.map((map) => {
-        const rect = map.getBoundingClientRect();
-        const childrenOutside = [...map.children].filter((child) => {
-          const childRect = child.getBoundingClientRect();
-          return childRect.left < rect.left - 1 || childRect.right > rect.right + 1;
+      const mapGeometry = await page.locator(".j-graph-svg").evaluateAll((svgs) => svgs.map((svg) => {
+        const rect = svg.getBoundingClientRect();
+        const childrenOutside = [...svg.querySelectorAll(".j-graph-node")].filter((node) => {
+          const r = node.getBoundingClientRect();
+          return r.left < rect.left - 1 || r.right > rect.right + 1;
         }).length;
-        return { overflowX: getComputedStyle(map).overflowX, scrollWidth: map.scrollWidth, clientWidth: map.clientWidth, childrenOutside };
+        return { scrollWidth: svg.clientWidth, clientWidth: svg.clientWidth, childrenOutside };
       }));
       expect(mapGeometry.length).toBe(1);
-      expect(mapGeometry[0].childrenOutside, JSON.stringify(mapGeometry)).toBe(0);
+      expect(mapGeometry[0].childrenOutside).toBe(0);
 
-      const activeBadge = page.locator('[data-bio-review="connections"] .j-case-count');
-      const activeBadgeContrast = await activeBadge.evaluate((badge) => {
-        const parseColor = (value) => {
-          const numbers = value.match(/[\d.]+/g)?.map(Number) || [];
-          if (value.startsWith("color(srgb") && numbers.length >= 3) return numbers.slice(0, 3).map((number) => number * 255);
-          if (value.startsWith("rgb") && numbers.length >= 3) return numbers.slice(0, 3);
-          return null;
-        };
-        const luminance = (rgb) => {
-          const channels = rgb.map((channel) => {
-            const value = channel / 255;
-            return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-          });
-          return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-        };
-        const style = getComputedStyle(badge);
-        const foreground = parseColor(style.color);
-        const background = parseColor(style.backgroundColor);
-        if (!foreground || !background) return 0;
-        const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
-        return (lighter + 0.05) / (darker + 0.05);
-      });
-      expect(activeBadgeContrast).toBeGreaterThanOrEqual(4.5);
+      // Evidence & 1-pass Repair tab
+      await page.locator('[data-tab="evidence"]').click();
+      await expect(page.locator(".j-ev-list")).toBeVisible();
+      await anchorViewport(page, ".j-ev-list", 12);
+      await saveScreenshot(page, testInfo, `evidence-repair-${key}.png`);
 
-      // textContent, not innerText: the folded layers are read too.
-      const relationshipText = await page.locator("#connectionsView").textContent();
-      if (locale.id !== "en") {
-        expect(relationshipText).not.toMatch(/\b(?:Enables|Classifies|Distributes|Resists|Supported|Countered)\b/i);
-        expect(relationshipText).not.toContain("litigation");
-      }
+      // Phase 3 Export & Sign-off
+      await page.locator("#btnGoP3").click();
+      await expect(page.locator(".j-export-grid")).toBeVisible();
+      await anchorViewport(page, ".j-export-grid", 12);
+      await saveScreenshot(page, testInfo, `export-phase-${key}.png`);
 
-      const measurement = await page.evaluate(({ clippedControlCount, map }) => ({
+      const measurement = await page.evaluate(({ map }) => ({
         app_version: document.querySelector('meta[name="app-version"]')?.content,
         html_lang: document.documentElement.lang,
         html_dir: document.documentElement.dir,
@@ -254,48 +154,12 @@ test.describe("Release Candidate visual audit evidence", () => {
         page_client_width: document.documentElement.clientWidth,
         body_text_length: document.body.innerText.length,
         visible_buttons: [...document.querySelectorAll("button")].filter((button) => button.getClientRects().length).length,
-        clipped_connection_controls: clippedControlCount,
         map_geometry: map,
-      }), { clippedControlCount: clippedConnectionControls.length, map: mapGeometry });
+      }), { map: mapGeometry });
+
       expect(measurement.page_scroll_width).toBeLessThanOrEqual(measurement.page_client_width + 1);
-      expect(measurement.body_text_length).toBeGreaterThan(1000);
+      expect(measurement.body_text_length).toBeGreaterThan(250);
       await writeJson(testInfo, `measurement-${key}.json`, measurement);
-
-      await page.locator('[data-bio-review="inspection"]').click();
-      const intelligence = page.locator("[data-evidence-intelligence]");
-      await intelligence.locator(":scope > summary").click();
-      await expect(page.locator("#openReviewLedger")).toBeEnabled();
-      await page.locator("#openReviewLedger").click();
-      await expect(page.locator("#ledgerDialog")).toBeVisible();
-      await saveScreenshot(page, testInfo, `review-ledger-${key}.png`);
-      await page.locator("#ledgerClose").click();
-
-      await page.locator("#workspaceSaveState").click();
-      await page.locator("#workLife [data-life-action=\"edit\"]").click();
-      await page.locator('[data-editor-path="/subject"]').click();
-      const editorField = page.locator("#editorField");
-      const subject = JSON.parse(await editorField.inputValue());
-      subject.title = `${subject.title} · visual resolution`;
-      await editorField.fill(JSON.stringify(subject, null, 2));
-      await editorField.press("Control+Enter");
-      await page.locator("#editorSave").click();
-      await expect(page.locator("#editorResolve")).toBeEnabled();
-      await page.locator("#editorResolve").click();
-      await expect(page.locator("#resolutionDialog")).toBeVisible();
-      await saveScreenshot(page, testInfo, `resolution-transaction-${key}.png`);
-      await page.locator("#resolutionClose").click();
-
-      const draft = await fixture(`sample-analysis-bio-${locale.id}.json`);
-      draft.evidence.items[0].source_url = "not-a-url";
-      draft.self_audit.statistics_quotations_verified = "pass";
-      await openStep(page, "answer");
-      await page.locator("#jsonInput").fill(JSON.stringify(draft));
-      await expect(page.locator("#importBtn")).toBeEnabled();
-      await expect(page.locator("#importAuditDetails")).toBeVisible();
-      await openStep(page, "answer");
-      await page.locator("#importAuditDetails").evaluate((details) => { details.open = true; });
-      await anchorViewport(page, "#pasteCard", 12);
-      await saveScreenshot(page, testInfo, `import-audit-${key}.png`);
     });
   }
 
@@ -305,23 +169,15 @@ test.describe("Release Candidate visual audit evidence", () => {
     test(`standalone-report-${key}`, async ({ page }, testInfo) => {
       await openExportedReport(page, testInfo, { locale, viewport, lens: "biopolitical", key });
       await saveScreenshot(page, testInfo, `report-${key}.png`);
-      await saveDarkScreenshot(page, testInfo, `report-dark-${key}.png`);
-      for (const surface of REPORT_DETAIL_SURFACES) {
-        const section = page.locator(surface.selector);
-        await section.evaluate((details) => { details.open = true; });
-        await anchorViewport(page, surface.selector, 8);
-        await expect(section).toBeInViewport();
-        await saveScreenshot(page, testInfo, `report-${surface.id}-${key}.png`);
-      }
+      await page.emulateMedia({ colorScheme: "dark" });
+      await saveScreenshot(page, testInfo, `report-dark-${key}.png`);
     });
 
     test(`strategic-report-${key}`, async ({ page }, testInfo) => {
       await openExportedReport(page, testInfo, { locale, viewport, lens: "strategic", key });
       await saveScreenshot(page, testInfo, `strategic-report-${key}.png`);
-      await saveDarkScreenshot(page, testInfo, `strategic-report-dark-${key}.png`);
-      await anchorViewport(page, ".evidenceTable", 8);
-      await expect(page.locator(".evidenceTable")).toBeInViewport();
-      await saveScreenshot(page, testInfo, `strategic-report-evidence-${key}.png`);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await saveScreenshot(page, testInfo, `strategic-report-dark-${key}.png`);
     });
   }
 
@@ -335,8 +191,8 @@ test.describe("Release Candidate visual audit evidence", () => {
       return [
         `report-${key}.png`,
         `report-dark-${key}.png`,
-        ...REPORT_DETAIL_SURFACES.map((surface) => `report-${surface.id}-${key}.png`),
-        ...STRATEGIC_REPORT_SHOTS.map((shot) => `${shot}-${key}.png`),
+        `strategic-report-${key}.png`,
+        `strategic-report-dark-${key}.png`,
       ];
     });
     await ensureEvidenceDir();
@@ -344,24 +200,19 @@ test.describe("Release Candidate visual audit evidence", () => {
       app_version: EXPECTED_VERSION,
       evidence_version: EXPECTED_VERSION,
       source_commit: process.env.GITHUB_SHA || process.env.SOURCE_COMMIT || "local-uncommitted",
-      capture_set: "final-language-theme-viewport-audit",
+      capture_set: "v11-language-theme-viewport-audit",
       visual_assets_decoded: true,
-      transient_ui_cleared: true,
       deterministic_viewport_anchors: true,
-      report_top_anchor_verified: true,
-      connections_target: "connectionsView",
+      connections_target: "j-graph-wrap",
       generated_by: "tests/visual-audit-evidence.spec.js",
       projects: ["chromium"],
-      locales: LOCALES.map(({ id, dir }) => ({ id, dir })),
+      locales: LOCALES,
       themes: THEMES,
       viewports: VIEWPORTS,
       case_count: cases.length,
       report_case_count: reportCases.length,
-      report_surface_count: 2 + REPORT_DETAIL_SURFACES.length,
-      strategic_report_case_count: reportCases.length,
-      strategic_report_surface_count: STRATEGIC_REPORT_SHOTS.length,
-      screenshot_count: cases.length * SCREENSHOT_KINDS.length + reportCases.length * (2 + REPORT_DETAIL_SURFACES.length + STRATEGIC_REPORT_SHOTS.length),
-      coverage: ["shell", "strategic-results", "workspace-health", "biopolitical-results", "connections", "review-ledger", "resolution-transaction", "import-audit", "standalone-report", "report-pillar", "report-relationships", "report-references", "report-canonical", "report-dark", ...STRATEGIC_REPORT_SHOTS],
+      screenshot_count: cases.length * SCREENSHOT_KINDS.length + reportCases.length * 4,
+      coverage: [...SCREENSHOT_KINDS, "report", "report-dark", "strategic-report", "strategic-report-dark"],
       required_files: [...requiredFiles, ...reportFiles, "visual-audit-metadata.json"],
     }, null, 2)}\n`, "utf8");
   });

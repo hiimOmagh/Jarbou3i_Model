@@ -1,0 +1,32 @@
+# ADR-0012 — MVP v0.1.0 Modernisation, SemVer Reset, and 3-Step Workbench Rebuild
+
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Decision owners:** Product owner (`v11` prototype validation, `a43`, `a79`, `a92`, `a98`)
+- **Related work:** Feature `f1` (`Modernise and Refactor the codebase`), Prototype `v11`, Four-Expert Council Audit
+
+## Context
+
+After prototype iterations `v1`–`v11` and an independent four-expert council audit (Product & MVP Strategy, Transit UX & Accessibility, AI Reliability & Epistemic Integrity, and Principal Architecture & SDLC), the owner validated prototype `v11` and explicitly approved cutting legacy MVP clutter (`a98`) to rebuild the production workbench cleanly on SemVer `0.1.0`.
+
+## Decisions
+
+1. **Product Version Epoch Reset (`0.1.0`):**
+   - Retire experimental `2.1.0-alpha.58` prerelease numbering and reset the declared product version to SemVer `0.1.0` (`package.json`, `package-lock.json`, `index.html`, `README.md`, `docs/VERSIONING.md`, `docs/capability-authority-map.md`, `docs/product-ui-execution-plan.md`, `CHANGELOG.md`).
+2. **Preserve Compatibility Namespaces:**
+   - Human-facing titles use **Strategic** and **Biopolitics** cleanly, while internal machine contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, local workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`, review/resolution ledgers, and recovery journal) stay frozen so existing saved data and core libraries remain valid.
+3. **Eliminate Last Architecture Cycle (`resolution-ledger.js`):**
+   - Extract `createResolutionLedger`, `verifyResolutionLedger`, `canonicalDiff`, and ledger format constants into `src/core/resolution-ledger.js` (depending only on `src/core/canonical-json.js`), removing the `workspace-contract.js <-> resolution-transaction.js` SCC (`0` module cycles across `src/`).
+4. **Rebuild Production UI Around `v11` (`Ask -> Explore -> Export`) & Decompose `src/app.js`:**
+   - Replace the 10,911-line `src/app.js` monolith and 6 `.j-modal-back` overlays with focused native ES modules (`src/features/phase-ask.js`, `src/features/phase-explore.js`, `src/features/phase-export.js`, `src/features/mvp-dialogs.js`, `src/features/svg-connections.js`, `src/features/topic-starters.js`, `src/core/mvp-parser.js`, `src/core/mvp-prompts.js`, `src/core/mvp-gate.js`, `src/core/mvp-export.js`) using native `<dialog>` + `inert`.
+   - Maintain full AR (default RTL), EN, and FR parity, Light (Daylight) and Dark (Midnight Enamel) themes, WCAG 2.2 AA contrast & 44px targets, and CSP zero-network boundaries.
+5. **Epistemic Integrity & Conceptual Mode:**
+   - First-visit landing presents Topic Starters and an immediate `"Or explore a finished example first"` CTA.
+   - Conceptual draft mode (`evidenceAccess = "none"` with 0 sources) displays a calm neutral status instead of red blockers while keeping Verified publication gated until real sources are verified by a human.
+   - Targeted 1-pass AI repair proposals attach `proposedUrl` only and never auto-verify; *"Keep as unsourced claim"* provides an explicit safe exit.
+
+## Consequences
+
+- `src/` dependency graph has zero cycles (`0` SCCs).
+- The production app matches the owner-validated `v11` workbench with clean, maintainable modules and native `<dialog>` + `inert`.
+- Core `src/core/*`, schema, parser, storage, archive, dossier, and ledger modules remain intact and verified by `test:ci:no-browser`.
