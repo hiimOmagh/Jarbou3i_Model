@@ -6,7 +6,7 @@
 - Rebuilt the production workbench UI around the validated `v11` / `0.1.0` 3-step Transit experience (`1. Ask -> 2. Explore -> 3. Export`) with AR (RTL default), EN, and FR parity and Daylight / Midnight Enamel themes.
 - Phase 1 landing with 1-click **Topic Starters**, `"Or explore a finished example first"` CTA, sticky Jarbou3i Mascot Guide rail, collapsible More Options (`context`, `analysisLang`, `depth`, `sourceAccess`), concise 1-pass fenced JSON prompt builder, and tolerant JSON/truncation import with a short continue prompt.
 - Phase 2 **At-a-Glance** brief (`Core finding`, `Who wants what & how`, `What would change the conclusion`), calm **Conceptual analysis** status (`SOURCE_MODE=none`), Transit Model Map (horizontal 6-station Strategic line, 9-station vertical spine for Biopolitics and mobile), `Case file` filterable records, RTL-aware SVG `Connections` graph with gap filter, and `Evidence & notes` with non-auto-verifying 1-pass repair proposals and `"Keep as unsourced claim"` safe exit.
-- Phase 3 human review sign-off and local exports (Full Working Draft / Conceptual HTML, Verified Report HTML, Canonical JSON, Print).
+- Phase 3 human review sign-off and local exports (Full Working Draft / Conceptual HTML, Verified Report HTML, Canonical JSON, Workbench JSON, workspace bundle, and Print).
 - Native `<dialog>` + `inert` overlays for the Record/Evidence Inspector side sheet, 1-Pass Repair dialog, and MVP Council & Roadmap (`0.1.0`) dialog.
 - Extracted `src/core/resolution-ledger.js` to eliminate the last `src/core/` circular dependency (`0` SCCs across `src/`).
 - Recorded validated decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
@@ -18,18 +18,14 @@
 
 ### Removed
 - Cut the competing 4-step rail, First-Ride wizard, `Ctrl+K` command palette, legacy `.j-modal-back` overlays, and workspace/revision/editor modals from the MVP analyst chrome per owner validation (`a98`).
+- Removed the case promotion, paired full workspace/dossier backup, and storage-health interfaces and their translations. Workspace bundles now provide portable backups of individual analyses.
 
 ### Fixed
 
-- Restore the last saved workspace in the v11 workbench. Evidence review, notes, and sign-off survive reloads, and workspace bundles can be imported from Ask and downloaded from Export.
+- Restore the selected workspace before enabling the workbench controls. Local evidence review, notes, and sign-off survive reloads. Importing a workspace bundle resets evidence verification and sign-off.
 - Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
 - Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
-- Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
-
-### What you will notice
-
-- Choices, examples, list rows and command options now shrink very slightly while pressed, so a tap visibly registers.
-- The README now tells users of the old GitHub Pages address how to export their workspace bundle and import it on https://jarbou3i-model.pages.dev/ (English, Arabic, French). Saved work is tied to the website address and does not move by itself.
+- Confirm example replacement in a localized dialog. Starting your own question clears the workspace selection saved for the next reload.
 
 ## v2.1.0-alpha.58
 

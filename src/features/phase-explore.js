@@ -15,9 +15,11 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
   const isBio = a.layers.length > 6;
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
-  const statusText = gate.mode === "needs_check"
-    ? tt("status_needs_check", { n: gate.blockers })
-    : t(`status_${gate.mode}`);
+  const checks = gate.unverified + gate.disputed + gate.openNotes + (gate.dangling ?? 0);
+  let statusText = t(`status_${gate.mode}`);
+  if (gate.mode === "needs_check") {
+    statusText = checks ? tt("status_needs_check", { n: checks }) : t("status_needs_verified_source");
+  }
 
   const mapHtml = `
     <section class="j-map-wrap" aria-label="${escapeHtml(t("modelMapLabel"))}">
@@ -230,13 +232,14 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     </section>`;
 }
 
-export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspector, openRepair, saveReview }) {
+export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspector, openRepair, saveReview, clearWorkspaceSelection }) {
   const backP1 = $("btnBackP1");
   if (backP1) backP1.onclick = () => { state.phase = 1; render(); };
 
   const askOwn = $("btnAskOwn");
   if (askOwn) {
     askOwn.onclick = () => {
+      clearWorkspaceSelection();
       state.phase = 1;
       state.analysis = null;
       state.topic = "";

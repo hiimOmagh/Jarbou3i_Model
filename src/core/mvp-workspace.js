@@ -86,9 +86,29 @@ function session(workspace, analysis, approved, sourceAccess) {
   return { workspace, analysis, approved, sourceAccess, pending: Promise.resolve() };
 }
 
+function reviewSnapshot(active, approved) {
+  return {
+    draft_checksum: active.workspace.working_draft.payload_checksum,
+    source_access: active.sourceAccess,
+    approved,
+    evidence: active.analysis.evidence.map(({ id, status, url, proposedUrl, date, quote }) =>
+      ({ id, status, url, proposedUrl, date, ...(typeof quote === "string" ? { quote } : {}) })),
+    notes: active.analysis.notes.map(({ id, disposition }) => ({ id, disposition })),
+  };
+}
+
 export function createWorkbenchWorkspaces({
   repository = createWorkspaceRepository({ backend: createIndexedDbWorkspaceBackend() }),
 } = {}) {
+  function replaceReview(workspace, review) {
+    const expectedRevision = workspace.repository_revision;
+    return repository.replace({
+      ...workspace,
+      repository_revision: expectedRevision + 1,
+      metadata: { ...workspace.metadata, workbench_review: review, updated_at: new Date().toISOString() },
+    }, { expectedRevision });
+  }
+
   return {
     async restore(id) {
       const selected = id ? await repository.get(id) : null;
@@ -123,32 +143,39 @@ export function createWorkbenchWorkspaces({
     async importBundle(bundle) {
       const workspace = await parseWorkspaceBundle(bundle);
       const local = await repository.get(workspace.workspace_id);
-      if (local && canonicalStringify(local) !== canonicalStringify(workspace)) {
+      const localContent = local && canonicalStringify(local);
+      const active = openWorkspace(workspace);
+      // The bundle checksum establishes integrity. Review must happen on this device.
+      if (active.approved || active.analysis.evidence.some(({ status }) => status !== "unverified")) {
+        active.approved = false;
+        for (const item of active.analysis.evidence) item.status = "unverified";
+        active.workspace = {
+          ...workspace,
+          metadata: { ...workspace.metadata, workbench_review: reviewSnapshot(active, false) },
+        };
+      }
+
+      if (!local) {
+        active.workspace = await repository.create(active.workspace);
+      } else if (localContent === canonicalStringify(active.workspace)) {
+        active.workspace = local;
+      } else if (localContent === canonicalStringify(workspace)) {
+        active.workspace = await replaceReview(local, active.workspace.metadata.workbench_review);
+      } else {
         const error = new Error("A different revision of this workspace is already saved on this device.");
         error.code = "WORKSPACE_EXISTS";
         throw error;
       }
-      return openWorkspace(local || await repository.create(workspace));
+      return active;
     },
     async bundle(active) {
       await active.pending;
       return createWorkspaceBundle(active.workspace);
     },
     saveReview(active, approved) {
-      const snapshot = {
-        source_access: active.sourceAccess,
-        approved,
-        evidence: active.analysis.evidence.map(({ id, status, url, proposedUrl, date, quote }) =>
-          ({ id, status, url, proposedUrl, date, quote: typeof quote === "string" ? quote : "" })),
-        notes: active.analysis.notes.map(({ id, disposition }) => ({ id, disposition })),
-      };
+      const snapshot = reviewSnapshot(active, approved);
       const write = active.pending.then(async () => {
-        const next = structuredClone(active.workspace);
-        const expectedRevision = next.repository_revision;
-        next.repository_revision += 1;
-        next.metadata.updated_at = new Date().toISOString();
-        next.metadata.workbench_review = { ...snapshot, draft_checksum: next.working_draft.payload_checksum };
-        active.workspace = await repository.replace(next, { expectedRevision });
+        active.workspace = await replaceReview(active.workspace, snapshot);
       });
       active.pending = write.catch(() => {});
       return write;

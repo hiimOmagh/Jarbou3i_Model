@@ -4,7 +4,7 @@
 
 - **Canonical JSON** preserves the original imported payload when the Strategic or Biopolitics canonical schema validates it.
 - **Workbench JSON** uses the `jarbou3i-workbench-analysis` artifact at version 1 for the compact v11 shape. The Ask import field accepts both JSON forms, and evidence starts unverified when imported as analysis JSON.
-- **Workspace bundle** uses `jarbou3i-workspace-bundle@1` for portable backups of the analysis, local evidence verification, notes, sign-off, and the workspace history. Paste the downloaded bundle into the Ask import field to restore it.
+- **Workspace bundle** uses `jarbou3i-workspace-bundle@1` for portable backups of the analysis, evidence details, notes, and workspace history. Paste the downloaded bundle into the Ask import field to restore it. Evidence verification and sign-off reset on import.
 - **HTML reports** embed the same analysis JSON under `#canonical-analysis` and use the analysis language and direction. Evidence links accept HTTP and HTTPS. Verified reports require at least one source with a human-verified link, settled evidence and notes, resolvable claim references, and a human sign-off.
 
 ## Legacy report renderers
@@ -43,5 +43,5 @@ Strategic export preserves its own report title and six-layer chain. It must not
 
 ## Browser proof
 
-- `tests/export-contract.spec.js`: lens identities, and the report in all three languages for both lenses.
+- `tests/export-contract.spec.js` covers export and sign-off in all three languages, local restore, example replacement, and legacy workspace bundle portability.
 - `tests/export-completeness.spec.js`: sentinel coverage across previously omitted high-value fields and JSON equivalence.

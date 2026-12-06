@@ -94,14 +94,16 @@ test("restores analysis, evidence verification, and sign-off after reload", asyn
   await expect(page.locator("#btnDlVerified")).toBeEnabled();
 
   await page.locator("#phaseNav [data-phase='1']").click();
-  const replacement = page.waitForEvent("dialog");
-  await Promise.all([
-    page.locator("#btnSeeExample").click(),
-    replacement.then(async (dialog) => {
-      expect(dialog.type()).toBe("confirm");
-      await dialog.dismiss();
-    }),
-  ]);
+  const example = page.locator("#btnSeeExample");
+  await example.click();
+  const replacement = page.getByRole("dialog", { name: "Replace with example?" });
+  await expect(replacement).toBeVisible();
+  await expect(page.locator("#appShell")).toHaveAttribute("inert", "");
+  const cancel = replacement.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(replacement).toBeHidden();
+  await expect(example).toBeFocused();
   await expect(page.locator("#phaseNav [data-phase='1']")).toHaveAttribute("aria-current", "step");
 
   await page.reload();
@@ -112,6 +114,57 @@ test("restores analysis, evidence verification, and sign-off after reload", asyn
   await expect(page.locator("[data-note-toggle]")).toHaveText("Reopen");
   await page.locator("#btnGoP3").click();
   await expect(page.locator("#btnDlVerified")).toBeEnabled();
+});
+
+test("startup restores the saved case before accepting example navigation", async ({ page }) => {
+  await importSourcedAndOpenExport(page);
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args);
+      if (args[0] === "jarbou3i-model-workspaces") {
+        Object.defineProperty(request, "onsuccess", {
+          set(listener) {
+            request.addEventListener("success", async () => {
+              await new Promise((resolve) => { window.releaseWorkspaceRestore = resolve; });
+              listener();
+            });
+          },
+        });
+      }
+      return request;
+    };
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => typeof window.releaseWorkspaceRestore === "function");
+  await expect(page.locator(".j-skeleton-heading")).toHaveCSS("animation-name", "j-pulse");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".j-skeleton-heading")).toHaveCSS("animation-name", "none");
+  await page.locator("#btnMenu").evaluate((button) => button.click());
+  await expect(page.locator("#displayMenu")).toBeHidden();
+  await expect(page.locator("#regionHost")).toHaveAttribute("aria-busy", "true");
+
+  await page.evaluate(() => window.releaseWorkspaceRestore());
+  await expect(page.locator("main")).toContainText("Sample Maritime Export");
+  await page.locator("#btnMenu").click();
+  await page.locator("#btnMenuExample").click();
+  const replacement = page.getByRole("dialog", { name: "Replace with example?" });
+  await expect(replacement).toBeVisible();
+  await replacement.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page.locator("#btnAskOwn")).toBeVisible();
+});
+
+test("asking your own question clears the active workspace across reloads", async ({ page }) => {
+  await importSourcedAndOpenExport(page);
+  await page.locator("#btnMenu").click();
+  await page.locator("#btnMenuExample").click();
+  await page.getByRole("dialog", { name: "Replace with example?" })
+    .getByRole("button", { name: "Replace", exact: true }).click();
+  await page.locator("#btnAskOwn").click();
+  await page.reload();
+  await expect(page.locator("#inpTopic")).toBeVisible();
+  await expect(page.locator("#inpTopic")).toHaveValue("");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("jarbou3i-model-settings")).activeWorkspaceId)).toBeNull();
 });
 
 test("pasting an alpha.58 workspace bundle restores its canonical analysis", async ({ page }) => {

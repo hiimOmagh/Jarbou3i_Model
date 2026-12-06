@@ -5,6 +5,9 @@ import { LAYER_META, extractJsonTolerant, normalizeAnalysis } from "../src/core/
 import { buildGeneratedPrompt, buildContinuePrompt, buildRepairPrompt } from "../src/core/mvp-prompts.js";
 import { sourceUrl, isConceptualDraftAnalysis, computeGate, applyRepairPatchToAnalysis } from "../src/core/mvp-gate.js";
 import { escapeHtml, safeJsonForScript, buildExportReportHtml, buildCanonicalJsonPayload } from "../src/core/mvp-export.js";
+import { createWorkbenchWorkspaces } from "../src/core/mvp-workspace.js";
+import { createWorkspace, createWorkspaceBundle } from "../src/core/workspace-contract.js";
+import { createMemoryWorkspaceBackend, createWorkspaceRepository } from "../src/core/workspace-storage.js";
 import ar from "../src/locales/ar.js";
 
 // 1. Tolerant JSON extraction (fenced, prose-wrapped, comments, trailing commas, truncated).
@@ -150,6 +153,43 @@ import ar from "../src/locales/ar.js";
   assert.equal(jsonPayload.artifact, "jarbou3i-workbench-analysis");
   assert.equal(jsonPayload.app_version, "0.1.0");
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
+}
+
+// 6. Bundle integrity does not authenticate evidence verification or sign-off.
+{
+  const analysis = {
+    analysis_id: "imported-review",
+    analysis_lens: "strategic",
+    language: "en",
+    subject: { title: "Imported review" },
+    sources: [{ id: "E1", title: "Source", url: "https://example.org/report", quote: { en: "Excerpt" } }],
+  };
+  const workspace = await createWorkspace({
+    analysis,
+    manifest: { id: "strategic", contractId: "jarbou3i-workbench-analysis", schemaVersion: "1", language: "en" },
+    answerBoundary: { access: "web", sources: [] },
+  });
+  workspace.metadata.workbench_review = {
+    draft_checksum: workspace.working_draft.payload_checksum,
+    source_access: "web",
+    approved: true,
+    evidence: [{ id: "E1", status: "verified", url: "https://example.org/report" }],
+  };
+  const bundle = await createWorkspaceBundle(workspace);
+  for (const initial of [[], [workspace]]) {
+    const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend(initial) });
+    const workspaces = createWorkbenchWorkspaces({ repository });
+    const imported = await workspaces.importBundle(bundle);
+    const restored = await workspaces.restore(workspace.workspace_id);
+    for (const active of [imported, restored]) {
+      assert.equal(active.approved, false);
+      assert.deepEqual(active.analysis.evidence.map(({ status }) => status), ["unverified"]);
+      assert.equal(active.analysis.evidence[0].url, "https://example.org/report");
+      assert.equal(active.analysis.evidence[0].quote.en, "Excerpt");
+      assert.equal(computeGate(active.analysis, active.approved && active.analysis).mode, "needs_check");
+      assert.deepEqual(active.workspace.working_draft, workspace.working_draft);
+    }
+  }
 }
 
 console.log("MVP core modules checks passed.");

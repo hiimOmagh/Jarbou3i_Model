@@ -62,9 +62,11 @@ Commands are future acceptance criteria, not executed results. **NEW** marks scr
 
 | ID | Class | Mode | Item | Done-when command | Owner team | Depends-on |
 |---|---|---|---|---|---|---|
-| PM104-S | P1 | AUTO | Guided paired workspace/dossier backup/restore, manifest/completeness preflight and explicit partial-failure/conflict handling; preserve separate stores/formats and canonical links. | NEW `node scripts/run-playwright.mjs tests/paired-backup.spec.js` restores both stores/links in a clean profile and rejects corrupt/incomplete inputs before writes. | Security/Data + Frontend + QA | K, L, M, N, R |
-| PM104-T | P2 | AUTO | Reconcile provably recoverable promotion pointers from committed evidence; ambiguous cases remain explicit repair states, never inferred canonical edits; idempotent across reloads. | NEW `node tests/promotion-reconciliation-check.mjs && node scripts/run-playwright.mjs tests/promotion-recovery.spec.js` covers interrupted two-write commits, conflicts, duplicates and case isolation. | Security/Data + Architecture + QA | K, L, M, N, R |
-| PM104-U | P2 | AUTO | Actionable backup/storage health using S's completeness status; denied persistence, quota and recovery journeys give one safe next action without guaranteeing browser durability. | `node tests/storage-health-check.mjs`; NEW `node scripts/run-playwright.mjs tests/storage-recovery-guidance.spec.js` covers denied persistence, quota failure and backup/recovery states. | Frontend + Security/Data + Language | S, T |
+| PM104-S | P1 | AUTO | Guided paired workspace/dossier backup/restore, manifest/completeness preflight and explicit partial-failure/conflict handling; preserve separate stores/formats and canonical links. | `npm run test:paired-backup` covers the retained backup core. | Security/Data + Frontend + QA | K, L, M, N, R |
+| PM104-T | P2 | AUTO | Reconcile provably recoverable promotion pointers from committed evidence; ambiguous cases remain explicit repair states, never inferred canonical edits; idempotent across reloads. | `npm run test:promotion` covers promotion and pointer reconciliation. | Security/Data + Architecture + QA | K, L, M, N, R |
+| PM104-U | P2 | AUTO | Actionable backup/storage health using S's completeness status; denied persistence, quota and recovery journeys give one safe next action without guaranteeing browser durability. | `npm run test:workspace` includes the storage-health core checks. | Frontend + Security/Data + Language | S, T |
+
+The v0.1.0 workbench removed the paired backup, promotion, and storage-health interfaces described in this proposal. See [ADR-0012](../decisions/0012-mvp-v010-modernisation.md).
 
 Admission follows dependencies, not dates; K/L can proceed alongside M/N; R's evidence work starts immediately. Defer at P3: authenticated backups without demonstrated demand, broad CSS bundling, export restyling and comparison/collaboration/new lenses; do not reopen parked rows.
 

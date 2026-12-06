@@ -72,7 +72,8 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await page.locator("#inpAnswer").fill(proseWrapped);
     await page.locator("#btnRunImport").click();
     await expect(page.locator("#phaseNav [data-phase='2']")).toHaveAttribute("aria-current", "step");
-    await expect(page.locator(".j-status[data-tone='warn']")).toContainText("1 source(s) need checking");
+    const status = page.locator(".j-glance-head .j-status");
+    await expect(status).toHaveText("Checks before verified export (1)");
 
     // 1-pass repair stages proposedUrl but NEVER auto-verifies.
     await page.locator("#btnOpenRepair").click();
@@ -97,6 +98,7 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await page.locator('[data-tab="evidence"]').click();
     await page.locator('[data-ev-act$=":waived"]').click();
     await expect(page.locator(".j-ev-card")).toContainText("Unsourced claim");
+    await expect(status).toHaveText("Verify at least one source link");
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnSignoff")).toBeDisabled();
 
@@ -128,5 +130,39 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnDlDraft")).toBeEnabled();
     await expect(page.locator("#btnDlJson")).toBeEnabled();
+  });
+
+  test("long evidence IDs reflow in the Biopolitics case, evidence, and connection inspector", async ({ page }) => {
+    const sourceId = "E" + "1".repeat(199);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("./");
+    await page.locator("#langEn").click();
+    await page.locator("#inpAnswer").fill(JSON.stringify({
+      analysis_lens: "biopolitical",
+      language: "en",
+      subject: { title: "Access to public services" },
+      layers: [
+        { id: "framing", records: [{ id: "F1", title: "Service access", refs: [sourceId] }] },
+        { id: "actors", records: [{ id: "A1", title: "Local authorities" }] },
+      ],
+      connections: [{ from: "F1", to: "A1", note: "Access is administered locally." }],
+      sources: [{ id: sourceId, title: "Public services report" }],
+    }));
+    await page.locator("#btnRunImport").click();
+    await expect(page.locator("[data-open-ev]")).toContainText(sourceId);
+    const noOverflow = () => expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    )).toBe(true);
+    await noOverflow();
+
+    await page.locator('[data-tab="evidence"]').click();
+    await expect(page.locator(".j-ev-card .j-rec-id")).toHaveText(sourceId);
+    await noOverflow();
+
+    await page.locator('[data-tab="connections"]').click();
+    await page.locator(".j-conn-mobile-rail button").click();
+    const reference = page.locator("#inspectorDialog [data-insp-ev]");
+    await expect(reference).toContainText(sourceId);
+    expect(await reference.evaluate((button) => button.scrollWidth <= button.clientWidth + 1)).toBe(true);
   });
 });

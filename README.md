@@ -17,7 +17,7 @@ Your saved work stays in your browser, tied to the website address. It will not 
 3. Open the new address: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
 4. In Ask, paste the contents of the downloaded bundle into the import field and select Import.
 
-Nothing is lost if you export before the old address stops working.
+After importing, check the source links again and sign off before downloading a Verified Report.
 
 <details dir="rtl" lang="ar"><summary>العربية</summary>
 
@@ -28,7 +28,7 @@ Nothing is lost if you export before the old address stops working.
 3. افتح العنوان الجديد: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
 4. في خطوة «اسأل»، ألصق محتوى ملف الحزمة في حقل الاستيراد ثم اختر «استيراد».
 
-لن تفقد شيئًا إذا صدّرت قبل أن يتوقف العنوان القديم.
+بعد الاستيراد، تحقّق من روابط المصادر مجددًا واعتمد التحليل قبل تنزيل التقرير المعتمد.
 
 </details>
 
@@ -41,7 +41,7 @@ Nothing is lost if you export before the old address stops working.
 3. Ouvrez la nouvelle adresse : <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
 4. À l’étape Questionner, collez le contenu du fichier de sauvegarde dans le champ d’import, puis sélectionnez Importer.
 
-Rien n’est perdu si vous exportez avant que l’ancienne adresse cesse de fonctionner.
+Après l’import, vérifiez de nouveau les liens des sources et validez l’analyse avant de télécharger un rapport vérifié.
 
 </details>
 
@@ -76,7 +76,7 @@ Start with the [usage guide](docs/usage-guide.md) or the
    publication.
 7. Review the full analytical record.
 8. Export the HTML report and JSON.
-9. In **Export**, select **Download workspace bundle** to back up your saved analysis and review. To restore it, paste the bundle JSON into **Ask** and select **Import**.
+9. In **Export**, select **Download workspace bundle** to back up your saved analysis, evidence details, and notes. To restore it, paste the bundle JSON into **Ask** and select **Import**. Evidence verification and sign-off reset on import.
 
 The analysis language stored in imported JSON controls report language and direction. The interface language has its own setting.
 

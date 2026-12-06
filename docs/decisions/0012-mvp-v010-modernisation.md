@@ -17,19 +17,23 @@ After prototype iterations `v1`–`v11` and an independent four-expert council a
    - Keep GitFlow (`feature/*` -> `develop`, `release/X.Y.Z` -> `main`, annotated tags `vX.Y.Z` on `main` only).
 2. **Preserve Compatibility Namespaces:**
    - Human-facing titles use **Strategic** and **Biopolitics** cleanly, while internal machine contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, local workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`, review/resolution ledgers, and recovery journal) stay frozen so existing saved data and core libraries remain valid.
+   - Add `jarbou3i-workbench-analysis@1` for compact analysis exports. Workspaces store compact analyses under this contract, and re-imported evidence starts unverified.
 3. **Eliminate Last Architecture Cycle (`resolution-ledger.js`):**
    - Extract `createResolutionLedger`, `verifyResolutionLedger`, `canonicalDiff`, and ledger format constants into `src/core/resolution-ledger.js` (depending only on `src/core/canonical-json.js`), removing the `workspace-contract.js <-> resolution-transaction.js` SCC (`0` module cycles across `src/`).
 4. **Rebuild Production UI Around `v11` (`Ask -> Explore -> Export`) & Decompose `src/app.js`:**
    - Replace the 10,911-line `src/app.js` monolith and 6 `.j-modal-back` overlays with focused native ES modules (`src/features/phase-ask.js`, `src/features/phase-explore.js`, `src/features/phase-export.js`, `src/features/mvp-dialogs.js`, `src/features/svg-connections.js`, `src/features/topic-starters.js`, `src/core/mvp-parser.js`, `src/core/mvp-prompts.js`, `src/core/mvp-gate.js`, `src/core/mvp-export.js`) using native `<dialog>` + `inert`.
    - Maintain full AR (default RTL), EN, and FR parity, Light (Daylight) and Dark (Midnight Enamel) themes, WCAG 2.2 AA contrast & 44px targets, and CSP zero-network boundaries.
+   - Remove the case promotion, paired full workspace/dossier backup, and storage-health interfaces. The workspace bundle replaces the paired backup in the workbench.
 5. **Epistemic Integrity & Conceptual Mode:**
    - First-visit landing presents Topic Starters and an immediate `"Or explore a finished example first"` CTA.
    - Conceptual draft mode (`evidenceAccess = "none"` with 0 sources) displays a calm neutral status instead of red blockers while keeping Verified publication gated until real sources are verified by a human.
+   - Verified export requires at least one source link verified by a human. This deliberately tightens prototype `v11`, which allowed sign-off with every source kept as an unsourced claim.
    - Saved work remains available through the existing workspace database and bundle contract. The v11 UI restores the last workspace and saves human review locally (decision d107).
+   - Re-importing `jarbou3i-workbench-analysis@1` from JSON or a workspace bundle starts with all evidence unverified. Bundle import also clears sign-off, so approval requires a new review on this device.
    - Targeted 1-pass AI repair proposals attach `proposedUrl` only and never auto-verify; *"Keep as unsourced claim"* provides an explicit safe exit.
 
 ## Consequences
 
 - `src/` dependency graph has zero cycles (`0` SCCs).
-- The production app matches the owner-validated `v11` workbench with clean, maintainable modules and native `<dialog>` + `inert`.
+- The production app follows the owner-validated `v11` flow with the stricter Verified export gate and native `<dialog>` + `inert`.
 - Core `src/core/*`, schema, parser, storage, archive, dossier, and ledger modules remain intact and verified by `test:ci:no-browser`.

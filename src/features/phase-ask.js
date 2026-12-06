@@ -181,7 +181,7 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
 
 export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings }) {
   const seeEx = $("btnSeeExample");
-  if (seeEx) seeEx.onclick = () => loadExample();
+  if (seeEx) seeEx.onclick = () => loadExample(seeEx);
 
   document.querySelectorAll("[data-starter-id]").forEach((b) => {
     b.onclick = () => {
@@ -323,5 +323,5 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
     };
   }
   const bSamp = $("btnBannerSample");
-  if (bSamp) bSamp.onclick = () => loadExample();
+  if (bSamp) bSamp.onclick = () => loadExample(bSamp);
 }

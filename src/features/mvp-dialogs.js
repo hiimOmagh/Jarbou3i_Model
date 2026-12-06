@@ -1,4 +1,4 @@
-/* Native <dialog> + inert controllers for Inspector, 1-Pass Repair, and MVP Council. */
+/* Native <dialog> + inert controllers for the workbench. */
 
 import { extractJsonTolerant } from "../core/mvp-parser.js";
 import { buildRepairPrompt } from "../core/mvp-prompts.js";
@@ -6,7 +6,8 @@ import { applyRepairPatchToAnalysis, sourceUrl } from "../core/mvp-gate.js";
 import { escapeHtml } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 
-export function createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview }) {
+export function createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview, showExample }) {
+  const replaceExample = $("replaceExampleDialog");
   function openDialog(dlg, trigger) {
     if (!dlg || dlg.open) return;
     state.lastTrigger = trigger || document.activeElement;
@@ -147,9 +148,26 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     openDialog($("councilDialog"), trigger);
   }
 
-  [$("inspectorDialog"), $("repairDialog"), $("councilDialog")].forEach((dlg) => {
+  function openReplaceExample(trigger) {
+    replaceExample.returnValue = "";
+    $("replaceExampleTitle").textContent = t("replaceWithExample");
+    $("replaceExampleBody").textContent = t("replaceWithExampleBody");
+    $("btnCancelExample").textContent = t("cancelExampleBtn");
+    $("btnReplaceExample").textContent = t("replaceExampleBtn");
+    openDialog(replaceExample, trigger);
+  }
+
+  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), replaceExample].forEach((dlg) => {
     if (dlg) dlg.addEventListener("close", cleanupDialogClose);
   });
+  replaceExample.addEventListener("close", () => {
+    if (replaceExample.returnValue === "replace") {
+      showExample();
+      $("mainContent").focus();
+    }
+  });
+  $("btnCancelExample").onclick = () => replaceExample.close();
+  $("btnReplaceExample").onclick = () => replaceExample.close("replace");
   const closeInsp = $("btnCloseInsp");
   if (closeInsp) closeInsp.onclick = () => $("inspectorDialog").close();
   const closeRepair = $("btnCloseRepair");
@@ -163,5 +181,5 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
   const doneCouncil = $("btnDoneCouncil");
   if (doneCouncil) doneCouncil.onclick = () => $("councilDialog").close();
 
-  return { openInspector, openRepair, openCouncil };
+  return { openInspector, openRepair, openCouncil, openReplaceExample };
 }

@@ -10,6 +10,7 @@ This record captures the owner-validated decisions from prototype `v11`, the 4-E
 3. **MVP Streamlining & Epistemic Gate (`v11`, `a98`):**
    - Rebuild the production UI around the streamlined 3-step analyst flow (`1. Ask -> 2. Explore -> 3. Export`), cutting the competing 4-step rail, First-Ride overlay, command palette, and workspace/revision/editor modals from the MVP analyst chrome.
    - Keep `At-a-Glance` thesis summary, tolerant JSON/truncation recovery with continue prompt, non-auto-verifying 1-pass repair proposals, explicit *"Keep as unsourced claim"* safe exit, calm Conceptual Analysis (`SOURCE_MODE=none`) verdict without red blockers, and human review sign-off for Verified publication.
+   - Verified export requires at least one source link verified by a human. This deliberately tightens prototype `v11`, which allowed sign-off with every source kept as an unsourced claim.
 4. **Architecture & Decomposition (`ADR-0011`, `ADR-0012`):**
    - Eliminate the final `src/core/workspace-contract.js <-> src/core/resolution-transaction.js` cycle via `src/core/resolution-ledger.js` (`0` SCCs across `src/`).
    - Decompose the 10.9k-line `src/app.js` monolith into focused ES modules (`src/features/*`, `src/core/*`) and migrate all overlays to native `<dialog>` + `inert`.

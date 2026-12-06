@@ -55,7 +55,7 @@
 <body>
 <noscript><div style="margin:24px;padding:16px;border:1px solid #c8d4e5;border-radius:16px;background:#fff;color:#122033;font-family:system-ui,sans-serif">Jarbou3i requires JavaScript to run locally in your browser.</div></noscript>
 <div class="j-root">
-  <div id="appShell">
+  <div id="appShell" inert>
     <a class="j-skip" href="#mainContent" id="skipLink">انتقل إلى مساحة العمل</a>
 
     <header class="j-shell-top">
@@ -173,6 +173,19 @@
       <div class="j-dialog-body" id="councilBody" tabindex="0"></div>
       <div class="j-dialog-foot">
         <button class="j-btn" data-variant="primary" type="button" id="btnDoneCouncil">حسنًا</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="j-dialog" id="replaceExampleDialog" aria-labelledby="replaceExampleTitle" aria-describedby="replaceExampleBody">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <h2 class="j-title" id="replaceExampleTitle">هل تريد عرض المثال بدلاً من التحليل الحالي؟</h2>
+      </div>
+      <p class="j-dialog-body" id="replaceExampleBody">يبقى تحليلك المحفوظ على هذا الجهاز.</p>
+      <div class="j-dialog-foot">
+        <button class="j-btn" id="btnCancelExample" type="button" autofocus>إلغاء</button>
+        <button class="j-btn" id="btnReplaceExample" data-variant="primary" type="button">استبدال</button>
       </div>
     </div>
   </dialog>

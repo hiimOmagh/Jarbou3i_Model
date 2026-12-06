@@ -186,9 +186,16 @@ function syncChrome() {
 
 let dialogs = null;
 
-function loadExample() {
+function loadExample(trigger) {
   if (state.importing) return;
-  if (state.analysis && !state.analysis.isExample && !window.confirm(t("replaceWithExample"))) return;
+  if (state.analysis && !state.analysis.isExample) {
+    dialogs.openReplaceExample(trigger);
+    return;
+  }
+  showExample();
+}
+
+function showExample() {
   activeWorkspace = null;
   state.analysis = activeLensAdapter().createSample({ lang: state.uiLang });
   state.importBanner = null;
@@ -198,6 +205,13 @@ function loadExample() {
   state.selectedLayer = "all";
   state.humanApproved = false;
   render();
+}
+
+function clearWorkspaceSelection() {
+  activeWorkspace = null;
+  // An explicit empty selection skips the fallback to the most recent workspace.
+  PLATFORM.settings.update({ activeWorkspaceId: null });
+  try { window.sessionStorage.setItem(TAB_WORKSPACE_KEY, ""); } catch { /* Use the device setting on reload. */ }
 }
 
 function activateWorkspace(active) {
@@ -269,6 +283,7 @@ function renderMain() {
         render,
         renderMain,
         saveReview,
+        clearWorkspaceSelection,
         openInspector: dialogs.openInspector,
         openRepair: dialogs.openRepair,
       });
@@ -287,12 +302,24 @@ function render() {
   PLATFORM.renderer.renderAll();
 }
 
-dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview });
+dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview, showExample });
 
 function setUiLanguage(lang) {
   state.uiLang = lang;
   persistSettings();
   render();
+}
+
+try {
+  let id = PLATFORM.bootSettings.activeWorkspaceId;
+  try { id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) ?? id; } catch { /* Use the device setting. */ }
+  const saved = id === "" || id === null ? null : await workspaces.restore(id);
+  if (saved) {
+    activateWorkspace(saved);
+    state.topic = loc(saved.analysis.subject.title);
+  }
+} catch {
+  showToast(t("workspaceRestoreError"), "crit");
 }
 
 document.querySelectorAll("#langSeg button").forEach((b) => {
@@ -332,7 +359,7 @@ $("btnThemeDark").onclick = () => { state.theme = "dark"; persistSettings(); ren
 $("btnMenuExample").onclick = () => {
   $("displayMenu").hidden = true;
   $("btnMenu").setAttribute("aria-expanded", "false");
-  loadExample();
+  loadExample($("btnMenu"));
 };
 $("btnMenuCouncil").onclick = () => {
   $("displayMenu").hidden = true;
@@ -355,19 +382,8 @@ globalThis.Jarbou3iPlatformDiagnostics = Object.freeze({
   }),
 });
 
-try {
-  let id = PLATFORM.bootSettings.activeWorkspaceId;
-  try { id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) || id; } catch { /* Use the device setting. */ }
-  const saved = await workspaces.restore(id);
-  if (saved) {
-    activateWorkspace(saved);
-    state.topic = loc(saved.analysis.subject.title);
-  }
-} catch {
-  showToast(t("workspaceRestoreError"), "crit");
-}
-
 PLATFORM.performance.measure("boot.initialize", () => {
   $("regionHost").removeAttribute("aria-busy");
   PLATFORM.renderer.renderAll();
+  $("appShell").inert = false;
 });

@@ -83,8 +83,7 @@
     "test:evidence:visual-audit": "node tests/visual-audit-evidence-review-check.mjs",
     "test:locale:inventory": "node tests/locale-inventory-check.mjs && node tests/locale-inventory-check.mjs --self-test",
     "test:mvp-core": "node tests/mvp-core-check.mjs",
-    "test:prompt-matrix": "node tests/prompt-matrix-parity-check.mjs",
-    "test:browser:legacy-workspaces": "node scripts/run-playwright.mjs tests/case-promotion.spec.js tests/paired-backup.spec.js tests/promotion-recovery.spec.js tests/storage-recovery-guidance.spec.js"
+    "test:prompt-matrix": "node tests/prompt-matrix-parity-check.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
