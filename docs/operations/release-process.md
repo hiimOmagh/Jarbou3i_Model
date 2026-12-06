@@ -8,7 +8,7 @@ Create `feature/<row>-<slug>` from `develop` for the intake row. Implement its a
 
 ## Publish a release
 
-Cut `release/<version>` from accepted `develop`. Check `package.json`, update the changelog and record compatibility risks. Version `2.1.0-alpha.57` needs no bump. Run `npm ci`, `npm run test:ci:no-browser` and `npm run test:ci:browser`, then complete the [manual release review](manual-release-review.md). Open a pull request into `main` with the evidence and different-model review. The owner approves after both checks pass; an agent executes the merge. Tag the accepted commit with the matching version, verify the main push and Pages deployment, then back-merge main into `develop` through a gated pull request.
+Cut `release/<version>` from accepted `develop`. Check `package.json`, update the changelog and record compatibility risks. Bump the product version in `package.json` (and validated mirrors verified by `npm run test:version-authority`) only when cutting an intentional SemVer release boundary (current development product line: `0.1.0`). Run `npm ci`, `npm run test:ci:no-browser` and `npm run test:ci:browser`, then complete the [manual release review](manual-release-review.md). Open a pull request into `main` with the evidence and different-model review. The owner approves after both checks pass; an agent executes the merge. Tag the accepted commit with the matching version, verify the main push and Pages deployment, then back-merge main into `develop` through a gated pull request.
 
 ## Verified branch protection
 

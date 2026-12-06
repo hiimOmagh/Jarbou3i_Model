@@ -4,7 +4,7 @@
 
 **Strategic source:** Strategic Product Roadmap v3.0
 
-**Product authority:** `2.1.0-alpha.58`
+**Product authority:** `0.1.0`
 
 **Plan state:** proposed execution authority; no product-version change
 

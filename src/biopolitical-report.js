@@ -30,6 +30,8 @@
       humanReview: "Independent human review",
       publication: "Publication gate",
       publishReady: "Checks passed; editorial approval pending",
+      conceptualDraft: "Conceptual draft — no external sources",
+      conceptualNote: "Generated without external sources (conceptual mode). Exportable as a draft; supply and verify sources to unlock Verified publication.",
       reviewNeeded: "Review needed",
       doNotPublish: "Do not publish yet",
       blockedNote: "Not publication-ready",
@@ -89,6 +91,8 @@
       humanReview: "المراجعة البشرية المستقلة",
       publication: "بوابة النشر",
       publishReady: "اجتاز الفحوص؛ الاعتماد التحريري قيد الانتظار",
+      conceptualDraft: "مسودة مفاهيمية — دون مصادر خارجية",
+      conceptualNote: "أُنشئت دون مصادر خارجية (الوضع المفاهيمي). يمكن تصديرها كمسودة؛ وأضف المصادر وتحقق منها لاعتماد النشر الموثّق.",
       reviewNeeded: "يحتاج مراجعة",
       doNotPublish: "لا تنشر بعد",
       blockedNote: "غير جاهز للنشر",
@@ -147,6 +151,8 @@
       humanReview: "Revue humaine indépendante",
       publication: "Contrôle de publication",
       publishReady: "Contrôles réussis ; approbation éditoriale en attente",
+      conceptualDraft: "Brouillon conceptuel — sans sources externes",
+      conceptualNote: "Générée sans sources externes (mode conceptuel). Exportable en brouillon ; ajoutez et vérifiez des sources pour débloquer la publication vérifiée.",
       reviewNeeded: "Révision nécessaire",
       doNotPublish: "Ne pas publier",
       blockedNote: "Non prêt pour publication",
@@ -196,7 +202,7 @@
   };
 
   // scoreTone: the app's score bands (warn, crit or none) for a figure.
-  function build({ analysis, lang, version, bio, graphApi, scoreTone = () => "", exportedAt = null }) {
+  function build({ analysis, lang, version, bio, graphApi, scoreTone = () => "", exportedAt = null, conceptualDraft = false }) {
     const theme = root.Jarbou3iReportTheme;
     if (!analysis || !bio || !graphApi || !theme) {
       throw new Error("Biopolitical report dependencies are unavailable.");
@@ -216,12 +222,16 @@
     const evidence = arr(a.evidence?.items);
     const gate = health.publishable ? "passed" : "blocked";
     // The gate's verdict and tone, as the app's overview gives them.
+    const isConceptual = Boolean(conceptualDraft) && !health.publishable && bio.reviewable(a, score) && !health.structuralMissing.length;
     const [verdictKey, verdictTone] = health.publishable
       ? ["publishReady", "ok"]
-      : bio.reviewable(a, score)
-        ? ["reviewNeeded", "warn"]
-        : ["doNotPublish", "crit"];
+      : isConceptual
+        ? ["conceptualDraft", "warn"]
+        : bio.reviewable(a, score)
+          ? ["reviewNeeded", "warn"]
+          : ["doNotPublish", "crit"];
     const verdict = c[verdictKey];
+    const gateNote = health.publishable ? c.passedNote : isConceptual ? c.conceptualNote : c.blockedNote;
     const readinessTone = scoreTone(score.overall);
     const canonicalJson = JSON.stringify(a).replaceAll("<", "\\u003c");
 
@@ -422,7 +432,7 @@
     const script = `(function(){const sections=[...document.querySelectorAll('.reportSection')];document.querySelector('[data-expand-all]').addEventListener('click',()=>sections.forEach(s=>s.open=true));document.querySelector('[data-collapse-all]').addEventListener('click',()=>sections.forEach(s=>s.open=false));document.querySelector('[data-print]').addEventListener('click',()=>window.print());document.addEventListener('click',event=>{const link=event.target.closest('.referenceChip');if(!link)return;const target=document.querySelector(link.getAttribute('href'));if(!target)return;event.preventDefault();let parent=target.closest('details');while(parent){parent.open=true;parent=parent.parentElement.closest('details')}history.replaceState(null,'',link.getAttribute('href'));target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});let closed=[];addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')].filter(d=>!d.closest('.jsonInspector'));closed.forEach(d=>d.open=true)});addEventListener('afterprint',()=>{closed.forEach(d=>d.open=false);closed=[]});const inspector=document.querySelector('.jsonInspector');inspector.addEventListener('toggle',()=>{if(!inspector.open)return;const target=document.getElementById('canonical-json-view');if(target.textContent)return;try{target.textContent=JSON.stringify(JSON.parse(document.getElementById('canonical-analysis').textContent),null,2)}catch(error){target.textContent='Unable to show the JSON.'}});})();`;
 
     return `<!doctype html><html lang="${locale}" dir="${dir}"><head><meta charset="utf-8">${theme.cspMeta(script)}<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-version" content="${escapeHtml(version)}"><meta name="analysis-lens" content="biopolitical"><meta name="analysis-contract" content="${escapeHtml(bio.APP_CONTRACT)}"><meta name="schema-version" content="${escapeHtml(bio.SCHEMA_VERSION)}"><title>${escapeHtml(a.subject.title || c.title)}</title><style>${theme.css}${css}${theme.printCss(locale, a.subject.title || c.title, !health.publishable)}</style></head><body data-publication-gate="${gate}"><a class="skipLink" href="#report-content">${escapeHtml(c.skip)}</a><main class="shell" id="report-content" data-analysis-lens="biopolitical" data-export-contract-lens="biopolitical" data-analysis-contract="${escapeHtml(bio.APP_CONTRACT)}" data-schema-version="${escapeHtml(bio.SCHEMA_VERSION)}" data-app-version="${escapeHtml(version)}">
-      ${health.publishable ? "" : theme.draftHtml(locale, verdictTone, c.blockedNote)}<header class="hero"><div class="heroGrid"><div><h1>${escapeHtml(a.subject.title || c.title)}</h1><p>${escapeHtml(c.title)}</p>${theme.exportedHtml(locale, exportedAt)}<p class="chain">${escapeHtml(c.chain)}</p></div><div class="statusPanel"><section class="metricCard gateCard"><span class="gateBadge" data-tone="${verdictTone}">${escapeHtml(verdict)}</span><span>${escapeHtml(c.publication)}</span><small>${escapeHtml(health.publishable ? c.passedNote : c.blockedNote)}</small></section><section class="metricCard"><strong>${pct(score.overall)}</strong><span class="metricBar"${readinessTone ? ` data-tone="${readinessTone}"` : ""} style="--pct:${score.overall}%" aria-hidden="true"></span><span>${escapeHtml(c.analyticalReadiness)}</span><small>${escapeHtml(c.readinessNote)}</small></section><section class="metricCard compactMetrics"><span><b>${pct(score.analyticalCoverage)}</b> ${escapeHtml(c.analyticalCoverage)}</span><span><b>${pct(score.provenance.sourceTraceability)}</b> ${escapeHtml(c.sourceTraceability)}</span><span><b>${pct(score.provenance.humanReview)}</b> ${escapeHtml(c.humanReview)}</span></section></div></div></header>
+      ${health.publishable ? "" : theme.draftHtml(locale, verdictTone, c.blockedNote)}<header class="hero"><div class="heroGrid"><div><h1>${escapeHtml(a.subject.title || c.title)}</h1><p>${escapeHtml(c.title)}</p>${theme.exportedHtml(locale, exportedAt)}<p class="chain">${escapeHtml(c.chain)}</p></div><div class="statusPanel"><section class="metricCard gateCard"><span class="gateBadge" data-tone="${verdictTone}">${escapeHtml(verdict)}</span><span>${escapeHtml(c.publication)}</span><small>${escapeHtml(gateNote)}</small></section><section class="metricCard"><strong>${pct(score.overall)}</strong><span class="metricBar"${readinessTone ? ` data-tone="${readinessTone}"` : ""} style="--pct:${score.overall}%" aria-hidden="true"></span><span>${escapeHtml(c.analyticalReadiness)}</span><small>${escapeHtml(c.readinessNote)}</small></section><section class="metricCard compactMetrics"><span><b>${pct(score.analyticalCoverage)}</b> ${escapeHtml(c.analyticalCoverage)}</span><span><b>${pct(score.provenance.sourceTraceability)}</b> ${escapeHtml(c.sourceTraceability)}</span><span><b>${pct(score.provenance.humanReview)}</b> ${escapeHtml(c.humanReview)}</span></section></div></div></header>
       <div class="overviewGrid"><section class="overviewCard"><h2>${escapeHtml(c.executive)}</h2><p>${renderValue(a.subject.executive_finding || "—")}</p><p>${renderValue(a.subject.context || "")}</p></section><section class="overviewCard blockers" data-tone="${verdictTone}"><h2>${escapeHtml(c.reviewFirst)}</h2>${health.missing.length ? `<ol>${health.missing.slice(0,5).map((item)=>`<li>${renderValue(item)}</li>`).join("")}</ol>` : `<p>${escapeHtml(c.passedNote)}</p>`}</section></div>
       <nav class="reportToc" aria-label="${escapeHtml(c.contents)}"><h2>${escapeHtml(c.contents)}</h2><ol>${toc.map((item)=>`<li><a href="${item.href}"><span>${item.number}</span>${escapeHtml(item.label)}</a></li>`).join("")}</ol></nav>
       <div class="toolbar" aria-label="${escapeHtml(c.contents)}"><button type="button" data-expand-all>${escapeHtml(c.expand)}</button><button type="button" data-collapse-all>${escapeHtml(c.collapse)}</button><button type="button" data-print>${escapeHtml(c.print)}</button></div>

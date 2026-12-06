@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+### Changed
+
+- Reset product SemVer to `0.1.0` (retiring the experimental `2.1.0-alpha.*` line) while preserving frozen canonical schema (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`) and workspace (`format_version: 3`, `jarbou3i-workspace-bundle@1`) contracts.
+- Updated human-facing model titles to **Strategic** and **Biopolitics** across application metadata and documentation, and recorded validated `v11` MVP & architecture decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
+- Extracted `src/core/resolution-ledger.js` from `src/core/resolution-transaction.js` so `src/core/workspace-contract.js` no longer forms a cyclic dependency with `resolution-transaction.js` (`0` module cycles across `src/`).
 
 ### Fixed
 
+- Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
 - Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
 
 ### What you will notice

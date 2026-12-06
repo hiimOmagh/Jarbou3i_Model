@@ -4246,6 +4246,39 @@ function modelMetricsFor(p, obj) {
   if (p === "results") return resultFacts(obj);
   return [];
 }
+function isConceptualDraftAnalysis(a = state.analysis) {
+  if (!a || answerBoundaries.get(a)?.access !== "none") return false;
+  const items = arr(a.evidence?.items);
+  if (!items.length) return false;
+  return items.every((item) => {
+    if (String(item?.source_url || "").trim()) return false;
+    if (a.analysis_lens === "biopolitical") {
+      return BIO.isPlaceholderEvidence(item, a);
+    }
+    return (
+      /UNSOURCED MODEL SYNTHESIS/i.test(String(item?.source_title || "")) ||
+      item?.source_type === "none"
+    );
+  });
+}
+const conceptualDraftStatus = () =>
+  labelText(
+    "Conceptual draft — no external sources",
+    "مسودة مفاهيمية — دون مصادر خارجية",
+    "Brouillon conceptuel — sans sources externes",
+  );
+const conceptualDraftSummary = () =>
+  labelText(
+    "Generated without external sources (conceptual mode). Exportable as a draft; supply and verify sources to unlock Verified publication.",
+    "أُنشئت دون مصادر خارجية (الوضع المفاهيمي). يمكن تصديرها كمسودة؛ وأضف المصادر وتحقق منها لاعتماد النشر الموثّق.",
+    "Générée sans sources externes (mode conceptuel). Exportable en brouillon ; ajoutez et vérifiez des sources pour débloquer la publication vérifiée.",
+  );
+const sourceGroundedEvidenceMsg = () =>
+  labelText(
+    "Add at least one source-grounded evidence record.",
+    "أضف سجل دليل واحدًا على الأقل مرتكزًا على مصدر.",
+    "Ajoutez au moins une fiche de preuve fondée sur une source.",
+  );
 function qualityGate(a = state.analysis) {
   const b = scoreBreakdown(a);
   const h = schemaHealth(a);
@@ -4261,6 +4294,15 @@ function qualityGate(a = state.analysis) {
         "L’analyse passe le contrôle de structure et une revue indépendante de ses preuves ; une relecture éditoriale finale reste nécessaire.",
       ),
       issues: [],
+    };
+  const sourceOnlyMsg = sourceGroundedEvidenceMsg();
+  const nonSourceHard = hard.filter((item) => item !== sourceOnlyMsg);
+  if (!nonSourceHard.length && isConceptualDraftAnalysis(a))
+    return {
+      status: conceptualDraftStatus(),
+      tone: "warn",
+      summary: conceptualDraftSummary(),
+      issues: nonSourceHard,
     };
   if (!hard.length)
     return {
@@ -4332,13 +4374,7 @@ function schemaHealth(a = state.analysis) {
     ass = normalizeArray(a.assumptions?.items);
   if (!ev.length && !ass.length) missing.push(t("healthMissingEvidence"));
   if (ev.length && !ev.some((e) => /source/.test(normalizeToken(e.basis))))
-    missing.push(
-      labelText(
-        "Add at least one source-grounded evidence record.",
-        "أضف سجل دليل واحدًا على الأقل مرتكزًا على مصدر.",
-        "Ajoutez au moins une fiche de preuve fondée sur une source.",
-      ),
-    );
+    missing.push(sourceGroundedEvidenceMsg());
   if (
     ev.length &&
     !ev.some((e) => (e.counter_evidence || e.counterEvidence || "").trim())
@@ -6690,9 +6726,17 @@ function bioRecordsHtml(records) {
     ? `<ol class="j-recs" role="list" data-records="bio">${records.map(bioRecordHtml).join("")}</ol>`
     : `<p class="j-note" data-tone="idle">${escapeHtml(BIO.ui(state.lang, "noRecords"))}</p>`;
 }
+const isBioConceptualReady = (a, scores, health) =>
+  isConceptualDraftAnalysis(a) && BIO.reviewable(a, scores) && !health.structuralMissing.length;
 // The Bio gate's verdict, which the quality gate and the brief both give.
 function bioGateVerdict(a, scores, health) {
   if (health.publishable) return { status: t("publishReady"), tone: "ok" };
+  if (isBioConceptualReady(a, scores, health)) {
+    return {
+      status: conceptualDraftStatus(),
+      tone: "warn",
+    };
+  }
   return BIO.reviewable(a, scores)
     ? { status: t("reviewNeeded"), tone: "warn" }
     : { status: t("doNotPublish"), tone: "crit" };
@@ -6707,6 +6751,9 @@ function bioGateHtml(a) {
 function bioGateSummary(a, scores, health) {
   const ready = health.publishable;
   const review = BIO.reviewable(a, scores);
+  if (!ready && isBioConceptualReady(a, scores, health)) {
+    return conceptualDraftSummary();
+  }
   return ready
     ? labelText(
         "The analysis passes the format, consistency, and evidence checks.",
@@ -8095,6 +8142,11 @@ function buildLosslessBiopoliticalReport(reportRenderer) {
     graphApi: BIO_GRAPH,
     scoreTone: pctTone,
     exportedAt: new Date(),
+    conceptualDraft: isBioConceptualReady(
+      analysis,
+      BIO.scores(analysis),
+      BIO.health(analysis, reportLang),
+    ),
   });
 }
 function renderExports() {

@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { canonicalStringify, createWorkspace, migrateWorkspace, verifyWorkspace } from "../src/core/workspace-contract.js";
 import { writeEditorDraft } from "../src/core/canonical-editor.js";
-import { canonicalDiff, commitResolution, createResolutionProposal, verifyResolutionLedger } from "../src/core/resolution-transaction.js";
+import {
+  createResolutionLedger as createLedgerLeaf,
+  verifyResolutionLedger as verifyLedgerLeaf,
+} from "../src/core/resolution-ledger.js";
+import { canonicalDiff, commitResolution, createResolutionLedger, createResolutionProposal, verifyResolutionLedger } from "../src/core/resolution-transaction.js";
+
+assert.equal(createResolutionLedger, createLedgerLeaf, "resolution-transaction must re-export leaf createResolutionLedger");
+assert.equal(verifyResolutionLedger, verifyLedgerLeaf, "resolution-transaction must re-export leaf verifyResolutionLedger");
 
 const analysis = JSON.parse(fs.readFileSync(new URL("../fixtures/sample-analysis-en.json", import.meta.url), "utf8"));
 let sequence = 0;
