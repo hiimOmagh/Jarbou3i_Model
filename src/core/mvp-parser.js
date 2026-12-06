@@ -1,5 +1,22 @@
 /* Tolerant JSON extraction and dual-lens normalization for v11 (0.1.0). */
 
+import { strategicSchemaValidators } from "../strategic-schema-validator.js";
+import { biopoliticsSchemaValidators } from "../biopolitics-schema-validator.js";
+
+export const WORKBENCH_ANALYSIS_ARTIFACT = "jarbou3i-workbench-analysis";
+const canonicalAnalyses = new WeakMap();
+export const canonicalAnalysis = (analysis) => canonicalAnalyses.get(analysis);
+
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const array = (value) => Array.isArray(value) ? value : [];
+const scalar = (value) => typeof value === "string" || typeof value === "number" ? String(value) : "";
+const localized = (value) => isRecord(value)
+  ? Object.fromEntries(["ar", "en", "fr"].map((lang) => [lang, scalar(value[lang])]))
+  : scalar(value);
+const knownLens = (value) => value === "biopolitics" ? "biopolitical"
+  : ["strategic", "biopolitical"].includes(value) ? value : "";
+const knownLanguage = (value) => ["ar", "en", "fr"].includes(value) ? value : "";
+
 export const LAYER_META = Object.freeze({
   strategic: [
     { id: "interests", num: 1, color: "var(--j-l1)", name: { ar: "المصالح", en: "Interests", fr: "Intérêts" } },
@@ -110,6 +127,15 @@ export function extractJsonTolerant(raw) {
   let repairs = 0;
   if (!s) return { ok: false, truncated: false, error: "Empty reply" };
 
+  const outerFence = s.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*)\r?\n```[ \t]*$/i);
+  if (outerFence) {
+    try {
+      const data = JSON.parse(outerFence[1]);
+      if (isRecord(data)) return { ok: true, data, repairs: 1 };
+    } catch {
+      // Try the tolerant path for malformed replies or multiple code blocks.
+    }
+  }
   const fences = [...s.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
   if (fences.length) {
     fences.sort((a, b) => b[1].length - a[1].length);
@@ -121,7 +147,8 @@ export function extractJsonTolerant(raw) {
       s = openFence[1].trim();
       repairs += 1;
     }
-    const idx = s.indexOf("{");
+    const probableOpener = s.search(/\{\s*(?:"|\/\/|\/\*|})/);
+    const idx = probableOpener < 0 ? s.indexOf("{") : probableOpener;
     if (idx > 0) {
       s = s.slice(idx);
       repairs += 1;
@@ -163,20 +190,40 @@ export function extractJsonTolerant(raw) {
 }
 
 function asRecords(arr, prefix) {
-  if (!Array.isArray(arr)) return [];
-  return arr.map((r, idx) => ({
-    id: r?.id || `${prefix}${idx + 1}`,
-    title: r?.title || r?.claim || r?.name || r?.label || "Untitled claim",
-    detail: r?.detail || r?.description || r?.summary || r?.mechanism || r?.argument || "",
-    refs: Array.isArray(r?.refs)
-      ? r.refs
-      : Array.isArray(r?.evidence_ids)
-        ? r.evidence_ids
-        : Array.isArray(r?.supporting_evidence_ids)
-          ? r.supporting_evidence_ids
-          : [],
-    meta: r?.meta || (r?.confidence ? `Confidence: ${r.confidence}` : ""),
+  return array(arr).filter(isRecord).map((r, idx) => ({
+    id: scalar(r.id) || `${prefix}${idx + 1}`,
+    title: localized(r.title || r.claim || r.name || r.label) || "Untitled claim",
+    detail: localized(r.detail || r.description || r.summary || r.mechanism || r.argument),
+    refs: evidenceRefs(r),
+    meta: localized(r.meta) || (scalar(r.confidence) ? `Confidence: ${r.confidence}` : ""),
   }));
+}
+
+function evidenceRefs(record) {
+  return [...new Set(Object.entries(record)
+    .filter(([key]) => key === "refs" || /(?:^|_)evidence_ids?$/.test(key))
+    .flatMap(([, value]) => Array.isArray(value) ? value : [value])
+    .map(scalar).map((id) => id.trim()).filter(Boolean))];
+}
+
+function allEvidenceRefs(analysis) {
+  const ids = new Set();
+  const pending = [analysis];
+  const visited = new WeakSet();
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== "object" || visited.has(value)) continue;
+    visited.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) pending.push(item);
+    } else if (isRecord(value)) {
+      for (const id of evidenceRefs(value)) ids.add(id);
+      for (const [key, item] of Object.entries(value)) {
+        if (key !== "sources" && key !== "evidence") pending.push(item);
+      }
+    }
+  }
+  return [...ids];
 }
 
 function canonicalLayersFor(obj, lens) {
@@ -193,13 +240,13 @@ function canonicalLayersFor(obj, lens) {
       const mapping = [
         ["framing", obj.framing?.contested_terms || obj.framing?.historical_formation || []],
         ["functions", obj.human_functions || []],
-        ["actors", [...(obj.power_map?.actors || []), ...(obj.power_map?.affected_populations || []), ...(obj.power_map?.institutions || [])]],
-        ["mechanisms", [...(obj.mechanisms?.instruments || []), ...(obj.mechanisms?.infrastructures || []), ...(obj.mechanisms?.political_economy || [])]],
-        ["meaning", [...(obj.meaning_systems?.norms || []), ...(obj.meaning_systems?.classifications || [])]],
+        ["actors", [...array(obj.power_map?.actors), ...array(obj.power_map?.affected_populations), ...array(obj.power_map?.institutions)]],
+        ["mechanisms", [...array(obj.mechanisms?.instruments), ...array(obj.mechanisms?.infrastructures), ...array(obj.mechanisms?.political_economy)]],
+        ["meaning", [...array(obj.meaning_systems?.norms), ...array(obj.meaning_systems?.classifications)]],
         ["capture", obj.intervention_assessment?.interventions || []],
         ["distribution", obj.distribution?.items || []],
         ["evidence", obj.explanations || []],
-        ["agency", [...(obj.resistance_agency?.items || []), ...(obj.alternatives?.items || [])]],
+        ["agency", [...array(obj.resistance_agency?.items), ...array(obj.alternatives?.items)]],
       ];
       return mapping.map(([id, list]) => ({ id, records: asRecords(list, id[0].toUpperCase()) }));
     }
@@ -213,10 +260,7 @@ export function normalizeAnalysis(raw, {
   defaultTopic = "",
   sourceAccess = "none",
 } = {}) {
-  let obj = raw;
-  if (obj && typeof obj === "object" && !obj.layers && obj.result && typeof obj.result === "object") {
-    obj = obj.result;
-  }
+  const obj = isRecord(raw?.result) && !raw.layers ? raw.result : isRecord(raw) ? raw : {};
   const detectedBio =
     obj.analysis_lens === "biopolitical" ||
     obj.analysis_lens === "biopolitics" ||
@@ -225,39 +269,48 @@ export function normalizeAnalysis(raw, {
     obj.analysis_contract === "biopolitical-training-map-v2" ||
     Boolean(obj.human_functions || obj.power_map || obj.capture_levels) ||
     (Array.isArray(obj.layers) && obj.layers.length > 6);
-  const lens = detectedBio ? "biopolitical" : (obj.analysis_lens === "strategic" ? "strategic" : defaultLens);
+  const lens = knownLens(obj.analysis_lens) || knownLens(obj.lens) ||
+    (detectedBio ? "biopolitical" : knownLens(defaultLens) || "strategic");
   const metaLayers = LAYER_META[lens] || LAYER_META.strategic;
   const rawLayers = canonicalLayersFor(obj, lens);
 
   const layers = metaLayers.map((ml, idx) => {
-    const found = rawLayers.find((x) => x.id === ml.id) || rawLayers[idx];
-    const recs = found && Array.isArray(found.records)
-      ? asRecords(found.records, ml.id[0].toUpperCase())
-      : (found && found.title
-          ? [{ id: `${ml.id[0].toUpperCase()}1`, title: found.title, detail: found.detail || "", refs: found.refs || [], meta: "" }]
-          : []);
+    const positional = rawLayers[idx];
+    const found = rawLayers.find((x) => x?.id === ml.id) || (!positional?.id ? positional : null);
+    const recs = asRecords(found?.records ?? (found?.title ? [found] : []), ml.id[0].toUpperCase());
     return { id: ml.id, num: ml.num, color: ml.color, name: ml.name, records: recs };
   });
 
-  const rawEv = Array.isArray(obj.evidence)
+  const evidenceRecords = (Array.isArray(obj.evidence)
     ? obj.evidence
     : Array.isArray(obj.evidence?.items)
       ? obj.evidence.items
       : Array.isArray(obj.sources)
         ? obj.sources
-        : [];
-  const evidence = rawEv.map((e, i) => ({
-    id: e?.id || `E${i + 1}`,
-    title: e?.title || e?.source_title || `Source ${i + 1}`,
-    url: e?.url || e?.source_url || "",
-    proposedUrl: "",
-    date: e?.date || e?.published_at || "",
-    status: "unverified", // Never trust AI self-attestation as verified!
-    quote: e?.quote || e?.excerpt || "",
-    design: e?.design || e?.study_design || "AI-cited source",
-    limits: e?.limits || e?.limitations || "Verify primary source directly.",
-    counter: e?.counter || e?.counter_evidence || "Check alternative interpretations.",
-  }));
+        : []).filter(isRecord);
+  const evidenceIds = new Set();
+  const reservedIds = new Set(evidenceRecords.map((e) => scalar(e.id).trim()).filter(Boolean));
+  let nextEvidenceId = 1;
+  const evidence = evidenceRecords.flatMap((e, i) => {
+    let id = scalar(e.id).trim();
+    if (!id) {
+      do { id = `E${nextEvidenceId++}`; } while (reservedIds.has(id));
+    }
+    if (evidenceIds.has(id)) return [];
+    evidenceIds.add(id);
+    return [{
+      id,
+      title: localized(e.title || e.source_title) || `Source ${i + 1}`,
+      url: scalar(e.url || e.source_url),
+      proposedUrl: "",
+      date: scalar(e.date || e.published_at || e.source_date),
+      status: "unverified",
+      quote: localized(e.quote || e.excerpt),
+      design: localized(e.design || e.study_design) || "AI-cited source",
+      limits: localized(e.limits || e.limitations) || "Verify primary source directly.",
+      counter: localized(e.counter || e.counter_evidence) || "Check alternative interpretations.",
+    }];
+  });
 
   const rawConns = Array.isArray(obj.connections)
     ? obj.connections
@@ -269,37 +322,46 @@ export function normalizeAnalysis(raw, {
     .map((c) => ({
       from: String(c.from),
       to: String(c.to),
-      layerColor: c.layerColor || "var(--j-signal)",
-      note: c.note || c.relation || c.rationale || "",
+      layerColor: scalar(c.layerColor),
+      note: localized(c.note || c.relation || c.rationale),
     }));
 
   const subj = obj.subject || {};
-  return {
-    analysis_id: obj.analysis_id || `case-${Date.now()}`,
+  const references = allEvidenceRefs(obj);
+  const conceptualOnly = sourceAccess === "none" && evidenceRecords.every((item) =>
+    !scalar(item.url || item.source_url).trim() &&
+    (item.source_type === "none" || /unsourced model synthesis/i.test(scalar(item.source_title)) ||
+      (lens === "biopolitical" && evidenceRecords.length === 1 && !references.includes(scalar(item.id)))));
+  const analysis = {
+    analysis_id: scalar(obj.analysis_id) || `case-${Date.now()}`,
     schema_version: lens === "biopolitical" ? "2.1.0" : "1.1.0",
     analysis_contract: lens === "biopolitical" ? "biopolitical-training-map-v2" : "strategic-analysis-v1",
     analysis_lens: lens,
-    language: obj.language || defaultLang,
+    language: knownLanguage(obj.language) || knownLanguage(defaultLang) || "ar",
     isExample: false,
-    conceptualOnly: sourceAccess === "none" && evidence.length === 0,
+    conceptualOnly,
     subject: {
-      title: subj.title || defaultTopic || "Analysis",
-      question: subj.question || subj.central_question || defaultTopic || "",
-      thesis: subj.thesis || subj.executive_thesis || obj.conclusion?.summary || "",
-      whoWantsWhat: subj.whoWantsWhat || subj.context || "",
-      whatChangesIt: subj.whatChangesIt || obj.conclusion?.what_would_change || "",
+      title: localized(subj.title) || scalar(defaultTopic) || "Analysis",
+      question: localized(subj.question || subj.central_question || defaultTopic),
+      thesis: localized(subj.thesis || subj.executive_thesis || obj.conclusion?.summary),
+      whoWantsWhat: localized(subj.whoWantsWhat || subj.context),
+      whatChangesIt: localized(subj.whatChangesIt || obj.conclusion?.what_would_change),
     },
-    aiSelfClaim: obj.aiSelfClaim || "Structured draft generated by your AI assistant.",
+    aiSelfClaim: localized(obj.aiSelfClaim) || "Structured draft generated by your AI assistant.",
     layers,
     connections,
     evidence,
+    references,
     notes: Array.isArray(obj.audit)
-      ? obj.audit.map((n, i) => ({
-          id: n.id || `N-${i + 1}`,
-          title: n.title || "Review note",
-          detail: n.detail || "",
-          disposition: n.disposition === "resolved" ? "resolved" : "open",
+      ? obj.audit.filter(isRecord).map((n, i) => ({
+          id: scalar(n.id) || `N-${i + 1}`,
+          title: localized(n.title) || "Review note",
+          detail: localized(n.detail),
+          disposition: "open",
         }))
       : [],
   };
+  const validators = lens === "strategic" ? strategicSchemaValidators : biopoliticsSchemaValidators;
+  if (validators.canonical(obj)) canonicalAnalyses.set(analysis, structuredClone(obj));
+  return analysis;
 }

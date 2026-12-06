@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import fs from "node:fs/promises";
 
 test.describe("Source mode prompt boundaries and untrusted import handling", () => {
   for (const mode of ["none", "provided", "web"]) {
@@ -41,3 +42,27 @@ test.describe("Source mode prompt boundaries and untrusted import handling", () 
     await expect(page.locator('[data-ev-verify="E1"]')).toBeVisible();
   });
 });
+
+for (const [mode, tone, expectedGate] of [["none", "signal", "conceptual"], ["web", "warn", "needs_check"]]) {
+  test(`keeps an unsourced placeholder in the ${expectedGate} gate under ${mode} access`, async ({ page }) => {
+    await page.goto("./");
+    await page.locator("#langEn").click();
+    await page.locator("details.j-more-opts summary").click();
+    await page.locator(`input[name="srcAccess"][value="${mode}"]`).check();
+    await page.locator("#inpAnswer").fill(JSON.stringify({
+      analysis_lens: "strategic",
+      language: "en",
+      subject: { title: "Grid stability" },
+      evidence: { items: [{ id: "E1", source_title: "UNSOURCED MODEL SYNTHESIS", source_type: "none", source_url: "" }] },
+    }));
+    await page.locator("#btnRunImport").click();
+    await expect(page.locator(`.j-status[data-tone="${tone}"]`)).toBeVisible();
+
+    await page.locator("#btnGoP3").click();
+    await expect(page.locator("#btnSignoff")).toBeDisabled();
+    const download = page.waitForEvent("download");
+    await page.locator("#btnDlDraft").click();
+    const html = await fs.readFile(await (await download).path(), "utf8");
+    expect(html).toContain(`data-publication-gate="${expectedGate}"`);
+  });
+}

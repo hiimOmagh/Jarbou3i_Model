@@ -1,9 +1,9 @@
 /* RTL-aware Beck Interchange SVG relationship graph and mobile rail. */
 
-import { escapeHtml } from "../core/mvp-export.js";
+import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 
 export function renderConnectionsSvg(analysis, conns, { t, loc }) {
-  const recIndex = {};
+  const recIndex = Object.create(null);
   (analysis.layers || []).forEach((l) =>
     (l.records || []).forEach((r) => {
       recIndex[r.id] = { layer: l, rec: r };
@@ -26,7 +26,7 @@ export function renderConnectionsSvg(analysis, conns, { t, loc }) {
     const refs = [...(recIndex[c.from]?.rec.refs || []), ...(recIndex[c.to]?.rec.refs || [])];
     return refs.some((eid) => {
       const ev = (analysis.evidence || []).find((x) => x.id === eid);
-      return ev && ev.status !== "verified" && ev.status !== "waived";
+      return !ev || (ev.status !== "verified" && ev.status !== "waived");
     });
   };
 
@@ -45,7 +45,7 @@ export function renderConnectionsSvg(analysis, conns, { t, loc }) {
       const mx = (sx + ex) / 2;
       const my = (sy + ey) / 2 - 20;
       const gap = isGap(c);
-      const col = gap ? "var(--j-warn)" : (c.layerColor || "var(--j-signal)");
+      const col = gap ? "var(--j-warn)" : safeLayerColor(c.layerColor);
       return `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${col}" stroke-width="2.5" ${gap ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#jArrow)" />`;
     })
     .join("");
@@ -54,7 +54,7 @@ export function renderConnectionsSvg(analysis, conns, { t, loc }) {
     .map((nid) => {
       const p = pos[nid];
       const info = recIndex[nid];
-      const col = info?.layer?.color || "var(--j-signal)";
+      const col = safeLayerColor(info?.layer?.color);
       const lid = info?.layer?.id || "";
       const titleShort = loc(info?.rec?.title).slice(0, 18);
       return `<g class="j-graph-node" data-open-rec="${escapeHtml(lid)}:${escapeHtml(nid)}" tabindex="0" role="button" aria-label="${escapeHtml(`${nid}: ${loc(info?.rec?.title)}`)}">
@@ -66,8 +66,9 @@ export function renderConnectionsSvg(analysis, conns, { t, loc }) {
     .join("");
 
   const mobileRailHtml = conns
+    .filter((c) => recIndex[c.from] && recIndex[c.to])
     .map((c) => `
-      <button class="j-starter-item" type="button" data-open-rec="${escapeHtml(recIndex[c.from]?.layer.id || "")}:${escapeHtml(c.from)}" style="--j-line-color:${c.layerColor || "var(--j-signal)"}">
+      <button class="j-starter-item" type="button" data-open-rec="${escapeHtml(recIndex[c.from].layer.id)}:${escapeHtml(c.from)}" style="--j-line-color:${isGap(c) ? "var(--j-warn)" : safeLayerColor(c.layerColor)}">
         <strong>${escapeHtml(c.from)} -> ${escapeHtml(c.to)}</strong>
         <span class="j-help">${escapeHtml(loc(c.note))}</span>
       </button>`)

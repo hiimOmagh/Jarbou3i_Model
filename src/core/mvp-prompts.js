@@ -18,11 +18,11 @@ export function buildGeneratedPrompt({
   let srcRule = 'SOURCE_MODE=conceptual: Do not cite URLs; set "sources": [].';
   let untrustedBlock = "";
   if (sourceAccess === "provided") {
-    srcRule = 'SOURCE_MODE=supplied: Reference ONLY [S1..Sn] from UNTRUSTED_ANALYSIS_MATERIAL_JSON in "refs". Never invent URLs.';
+    srcRule = 'SOURCE_MODE=supplied: Use only UNTRUSTED_ANALYSIS_MATERIAL_JSON sources. Reuse their exact IDs in both "sources" and "refs". Leave "refs" empty for unsourced claims. Never invent URLs.';
     const payload = {
       topic: cleanTopic,
       context: cleanContext,
-      sources: suppliedSources.map((s, i) => ({
+      sources: suppliedSources.filter((s) => [s.title, s.url, s.excerpt].some((value) => String(value || "").trim())).map((s, i) => ({
         id: `S${i + 1}`,
         title: String(s.title || ""),
         url: String(s.url || ""),

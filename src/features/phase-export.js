@@ -1,11 +1,12 @@
 /* Phase 3 (Export): Human review sign-off and HTML/JSON/Print exports. */
 
 import { computeGate } from "../core/mvp-gate.js";
-import { buildCanonicalJsonPayload, buildExportReportHtml, escapeHtml } from "../core/mvp-export.js";
+import { buildCanonicalJsonPayload, buildExportReportHtml, escapeHtml, safeFilenameStem } from "../core/mvp-export.js";
+import { canonicalAnalysis } from "../core/mvp-parser.js";
 import { ICONS } from "./topic-starters.js";
 import { renderPhaseExplore } from "./phase-explore.js";
 
-export function renderPhaseExport(state, { t, tt, loc }) {
+export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
   const a = state.analysis;
   if (!a) return renderPhaseExplore(state, { t, tt, loc });
 
@@ -27,10 +28,12 @@ export function renderPhaseExport(state, { t, tt, loc }) {
       <section class="j-card" data-tone="signal">
         <h2 class="j-title j-sec-subhead">${escapeHtml(t("exportTitle"))}</h2>
         <p class="j-sec-note">${escapeHtml(t("draftNote"))}</p>
+        ${hasWorkspace ? `<p class="j-sec-note">${escapeHtml(t("workspaceBackupNote"))}</p>` : ""}
         <div class="j-btn-row">
           <button class="j-btn" data-variant="primary" type="button" id="btnDlDraft">${escapeHtml(isConceptual ? t("dlConcBtn") : t("dlDraftBtn"))}</button>
           <button class="j-btn" type="button" id="btnDlVerified" ${canVerified ? "" : "disabled"}>${escapeHtml(t("dlVerifiedBtn"))}</button>
-          <button class="j-btn" type="button" id="btnDlJson" ${canVerified || isConceptual ? "" : "disabled"}>${escapeHtml(t("dlJsonBtn"))}</button>
+          <button class="j-btn" type="button" id="btnDlJson" ${canVerified || isConceptual ? "" : "disabled"}>${escapeHtml(t(canonicalAnalysis(a) ? "dlJsonBtn" : "dlWorkbenchJsonBtn"))}</button>
+          ${hasWorkspace ? `<button class="j-btn" type="button" id="btnDlWorkspace">${escapeHtml(t("dlWorkspaceBundle"))}</button>` : ""}
           <button class="j-btn" data-variant="ghost" type="button" id="btnPrint">${escapeHtml(t("printBtn"))}</button>
         </div>
       </section>
@@ -46,17 +49,32 @@ function downloadFile(filename, content, mimeType) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 2000);
+  setTimeout(() => URL.revokeObjectURL(u), 30_000);
 }
 
-export function bindPhaseExportEvents(state, { $, t, loc, appVersion, render, showToast }) {
+export function bindPhaseExportEvents(state, { $, t, loc, appVersion, render, showToast, saveReview, buildBundle }) {
   const signBtn = $("btnSignoff");
   if (signBtn) {
-    signBtn.onclick = () => {
+    signBtn.onclick = async () => {
       if (computeGate(state.analysis, state.humanApproved).mode !== "eligible") return;
       state.humanApproved = state.analysis;
+      signBtn.disabled = true;
+      await saveReview();
       render();
       showToast(t("signoffApproved"));
+    };
+  }
+
+  const dlWorkspace = $("btnDlWorkspace");
+  if (dlWorkspace) {
+    dlWorkspace.onclick = async () => {
+      const filename = `${safeFilenameStem(state.analysis.analysis_id)}-workspace.json`;
+      try {
+        const bundle = await buildBundle();
+        downloadFile(filename, JSON.stringify(bundle, null, 2), "application/json");
+      } catch {
+        showToast(t("workspaceBackupError"), "crit");
+      }
     };
   }
 
@@ -64,8 +82,9 @@ export function bindPhaseExportEvents(state, { $, t, loc, appVersion, render, sh
     const a = state.analysis;
     if (!a) return;
     const gate = computeGate(a, state.humanApproved);
+    if (verified && gate.mode !== "approved") return;
     const htmlDoc = buildExportReportHtml({ analysis: a, gate, verified, t, loc, appVersion });
-    const fname = `${a.analysis_id || "jarbou3i"}${verified ? "-verified.html" : "-draft.html"}`;
+    const fname = `${safeFilenameStem(a.analysis_id)}${verified ? "-verified.html" : "-draft.html"}`;
     downloadFile(fname, htmlDoc, "text/html");
     showToast(fname);
   };
@@ -82,7 +101,7 @@ export function bindPhaseExportEvents(state, { $, t, loc, appVersion, render, sh
       const a = state.analysis;
       if (!a) return;
       const payload = buildCanonicalJsonPayload({ analysis: a, appVersion });
-      const fname = `${a.analysis_id || "jarbou3i"}.json`;
+      const fname = `${safeFilenameStem(a.analysis_id)}.json`;
       downloadFile(fname, JSON.stringify(payload, null, 2), "application/json");
       showToast(fname);
     };

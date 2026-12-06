@@ -10,10 +10,21 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await expect(page.locator("#promptOut")).toContainText("SOURCE_MODE=conceptual");
 
     await page.locator("details.j-more-opts summary").click();
+    await page.locator("#selAnalysisLang").selectOption("en");
+    await page.locator("#langFr").click();
+    await expect(page.locator("#selAnalysisLang")).toHaveValue("en");
+    await page.locator("#langEn").click();
     await page.locator("input[name='srcAccess'][value='provided']").check();
     await expect(page.locator("#promptOut")).toContainText("SOURCE_MODE=supplied");
     await expect(page.locator("#promptOut")).toContainText("UNTRUSTED_ANALYSIS_MATERIAL_JSON");
-    await expect(page.locator("#promptOut")).toContainText("EU Chips Act Regulation");
+    await expect(page.locator(".j-source-row")).toHaveCount(0);
+    await page.locator("#btnAddSrc").click();
+    await page.locator("#sourceTitle0").fill("My supplied regulation");
+    await page.locator("#sourceUrl0").fill("https://eur-lex.europa.eu/");
+    await page.locator("#sourceExcerpt0").fill("My supplied excerpt");
+    await expect(page.locator("#promptOut")).toContainText("My supplied regulation");
+    await expect(page.locator("#promptOut")).toContainText("https://eur-lex.europa.eu/");
+    await expect(page.locator("#promptOut")).toContainText("My supplied excerpt");
 
     await page.locator('[data-starter-id="health"]').click();
     await expect(page.locator("input[name='lensChoice'][value='biopolitical']")).toBeChecked();
@@ -81,12 +92,18 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await expect(page.locator("#btnSignoff")).toBeDisabled();
     await expect(page.locator("#btnDlVerified")).toBeDisabled();
 
-    // Settling via Keep as unsourced claim (safe exit) unlocks sign-off.
+    // Waiving the only source keeps sign-off locked.
     await page.locator("#phaseNav [data-phase='2']").click();
     await page.locator('[data-tab="evidence"]').click();
     await page.locator('[data-ev-act$=":waived"]').click();
-    await expect(page.locator(".j-status[data-tone='ok']")).toBeVisible();
+    await expect(page.locator(".j-ev-card")).toContainText("Unsourced claim");
+    await page.locator("#btnGoP3").click();
+    await expect(page.locator("#btnSignoff")).toBeDisabled();
 
+    await page.locator("#phaseNav [data-phase='2']").click();
+    await page.locator('[data-tab="evidence"]').click();
+    await page.locator("[data-ev-verify]").click();
+    await page.locator("#btnInspVerify").click();
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnSignoff")).toBeEnabled();
     await page.locator("#btnSignoff").click();

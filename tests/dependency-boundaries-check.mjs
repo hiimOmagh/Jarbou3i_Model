@@ -19,17 +19,7 @@ function inventory(sources) {
       edges.push(`${file} -> ${target}`);
       if (kind === 'dynamic') loaders.push(`${file} -> ${target}`);
     }
-    function dynamic(argument, scope) {
-      if (argument?.type === 'StringLiteral') return argument.value;
-      if (file !== 'src/app.js' || argument?.type !== 'Identifier') return null;
-      const binding = scope.getBinding(argument.name);
-      const init = binding?.constant && binding.path.node.init;
-      if (init?.type !== 'ConditionalExpression' || init.test.type !== 'BinaryExpression' || init.test.operator !== '===' || init.test.left.name !== 'attempt' || init.test.right.value !== 1) return null;
-      const base = init.consequent.value;
-      const retry = init.alternate;
-      if (!['./biopolitics-graph.js', './biopolitical-report.js'].includes(base) || retry.type !== 'TemplateLiteral' || retry.expressions.length !== 1 || retry.expressions[0].name !== 'attempt' || retry.quasis[0].value.raw !== base + '?retry=' || retry.quasis[1].value.raw !== '') return null;
-      return base;
-    }
+    const dynamic = (argument) => argument?.type === 'StringLiteral' ? argument.value : null;
     const globalAliases = new Set();
     traverse(ast, { CallExpression(p) {
       const fn = p.node.callee;
@@ -46,10 +36,10 @@ function inventory(sources) {
       ImportDeclaration(p) { edge(p.node.source.value, 'static'); },
       ExportNamedDeclaration(p) { if (p.node.source) edge(p.node.source.value, 'static'); },
       ExportAllDeclaration(p) { edge(p.node.source.value, 'static'); },
-      ImportExpression(p) { edge(dynamic(p.node.source, p.scope), 'dynamic'); },
+      ImportExpression(p) { edge(dynamic(p.node.source), 'dynamic'); },
       'CallExpression|NewExpression'(p) {
         const c = p.node.callee;
-        if (c.type === 'Import') edge(dynamic(p.node.arguments[0], p.scope), 'dynamic');
+        if (c.type === 'Import') edge(dynamic(p.node.arguments[0]), 'dynamic');
         if ((c.type === 'Identifier' && ['require', 'eval', 'Function', 'importScripts', 'Worker', 'SharedWorker'].includes(c.name)) ||
             (['MemberExpression', 'OptionalMemberExpression'].includes(c.type) && ['require', 'eval', 'Function', 'importScripts', 'Worker', 'SharedWorker'].includes(c.property.name ?? c.property.value))) {
           throw Error(`unknown dynamic loader: ${file}`);
@@ -116,6 +106,8 @@ const baseline = {
     "src/core/case-archive.js -> src/core/canonical-json.js",
     "src/core/case-archive.js -> src/core/research-dossier.js",
     "src/core/case-archive.js -> src/core/workspace-contract.js",
+    "src/core/mvp-parser.js -> src/biopolitics-schema-validator.js",
+    "src/core/mvp-parser.js -> src/strategic-schema-validator.js",
     "src/core/platform-runtime.js -> src/core/lens-registry.js",
     "src/core/platform-runtime.js -> src/core/localization.js",
     "src/core/platform-runtime.js -> src/core/performance.js",
@@ -185,6 +177,8 @@ const baseline = {
     "src/app.js: document.title",
     "src/app.js: globalThis.Jarbou3iPlatformDiagnostics",
     "src/app.js: navigator.clipboard",
+    "src/app.js: window.confirm",
+    "src/app.js: window.sessionStorage",
     "src/app.js: window.localStorage",
     "src/biopolitical-report.js: root.Jarbou3iBiopoliticalReport",
     "src/biopolitical-report.js: root.Jarbou3iReportTheme",
@@ -203,6 +197,7 @@ const baseline = {
     "src/biopolitics-schema-validator.js: globalThis",
     "src/biopolitics-schema-validator.js: root.Jarbou3iBiopoliticsSchemaValidators",
     "src/biopolitics-schema-validator.js: window",
+    "src/biopolitics.js: globalThis",
     "src/biopolitics.js: root.Jarbou3iAiInterchange",
     "src/biopolitics.js: root.Jarbou3iBiopolitics",
     "src/biopolitics.js: root.Jarbou3iBiopoliticsIntegrity",
@@ -267,7 +262,6 @@ const baseline = {
     "src/report-theme.js: root.Jarbou3iReportTheme",
     "src/report-theme.js: window",
     "src/strategic-integrity.js: globalThis.Jarbou3iContractRepair",
-    "src/strategic-integrity.js: globalThis.Jarbou3iStrategicSchemaValidators",
     "src/strategic-schema-validator.js: globalThis",
     "src/strategic-schema-validator.js: root.Jarbou3iStrategicSchemaValidators",
     "src/strategic-schema-validator.js: window",

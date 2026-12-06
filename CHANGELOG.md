@@ -19,6 +19,18 @@
 ### Removed
 - Cut the competing 4-step rail, First-Ride wizard, `Ctrl+K` command palette, legacy `.j-modal-back` overlays, and workspace/revision/editor modals from the MVP analyst chrome per owner validation (`a98`).
 
+### Fixed
+
+- Restore the last saved workspace in the v11 workbench. Evidence review, notes, and sign-off survive reloads, and workspace bundles can be imported from Ask and downloaded from Export.
+- Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
+- Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
+- Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
+
+### What you will notice
+
+- Choices, examples, list rows and command options now shrink very slightly while pressed, so a tap visibly registers.
+- The README now tells users of the old GitHub Pages address how to export their workspace bundle and import it on https://jarbou3i-model.pages.dev/ (English, Arabic, French). Saved work is tied to the website address and does not move by itself.
+
 ## v2.1.0-alpha.58
 
 Changes since v2.1.0-alpha.57.

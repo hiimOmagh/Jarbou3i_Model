@@ -1,6 +1,6 @@
 /* Phase 1 (Ask): Topic starters, setup guide rail, 1-pass prompt, and tolerant JSON import. */
 
-import { LAYER_META, extractJsonTolerant, normalizeAnalysis } from "../core/mvp-parser.js";
+import { LAYER_META, extractJsonTolerant } from "../core/mvp-parser.js";
 import { buildContinuePrompt, buildGeneratedPrompt } from "../core/mvp-prompts.js";
 import { escapeHtml } from "../core/mvp-export.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
@@ -138,7 +138,20 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
                   </div>
                   ${state.suppliedSources.map((s, idx) => `
                     <div class="j-note j-source-row" data-tone="idle">
-                      <div><strong>${escapeHtml(s.title)}</strong><div class="j-source-excerpt">${escapeHtml(s.excerpt)}</div></div>
+                      <div class="j-source-fields">
+                        <div class="j-field">
+                          <label for="sourceTitle${idx}">${escapeHtml(t("sourceTitle"))}</label>
+                          <input class="j-input" id="sourceTitle${idx}" data-src-index="${idx}" data-src-field="title" value="${escapeHtml(s.title)}" />
+                        </div>
+                        <div class="j-field">
+                          <label for="sourceUrl${idx}">${escapeHtml(t("sourceUrlLabel"))}</label>
+                          <input class="j-input" id="sourceUrl${idx}" data-src-index="${idx}" data-src-field="url" type="url" dir="ltr" value="${escapeHtml(s.url)}" />
+                        </div>
+                        <div class="j-field">
+                          <label for="sourceExcerpt${idx}">${escapeHtml(t("sourceExcerpt"))}</label>
+                          <textarea class="j-input j-textarea" id="sourceExcerpt${idx}" data-src-index="${idx}" data-src-field="excerpt" rows="2">${escapeHtml(s.excerpt)}</textarea>
+                        </div>
+                      </div>
                       <button class="j-btn" data-size="icon" data-variant="ghost" type="button" data-rm-src="${idx}" aria-label="${escapeHtml(t("closeAria"))}">${ICONS.close}</button>
                     </div>`).join("")}
                 </div>`
@@ -160,13 +173,13 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
             <textarea class="j-input j-textarea j-code" id="inpAnswer" rows="6" dir="${answerDir}" placeholder="${escapeHtml(t("importPh"))}">${escapeHtml(state.answerText)}</textarea>
           </div>
           ${bannerHtml}
-          <div class="j-btn-row"><button class="j-btn" data-variant="primary" type="button" id="btnRunImport"><span>${escapeHtml(t("importBtn"))}</span>${ICONS.arrow}</button></div>
+          <div class="j-btn-row"><button class="j-btn" data-variant="primary" type="button" id="btnRunImport" ${state.importing ? "disabled" : ""}><span>${escapeHtml(t("importBtn"))}</span>${ICONS.arrow}</button></div>
         </section>
       </div>
     </div>`;
 }
 
-export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText }) {
+export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings }) {
   const seeEx = $("btnSeeExample");
   if (seeEx) seeEx.onclick = () => loadExample();
 
@@ -177,7 +190,6 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
       state.lens = st.lens;
       state.topic = loc(st.title);
       state.context = loc(st.context);
-      state.analysisLang = state.uiLang;
       state.topicError = false;
       render();
       showToast(t("savedToast"));
@@ -222,7 +234,7 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
     };
   }
   const selAL = $("selAnalysisLang");
-  if (selAL) selAL.onchange = (e) => { state.analysisLang = e.target.value; render(); };
+  if (selAL) selAL.onchange = (e) => { state.analysisLang = e.target.value; persistSettings(); render(); };
   const selD = $("selDepth");
   if (selD) selD.onchange = (e) => { state.depth = e.target.value; render(); };
   document.querySelectorAll('input[name="lensChoice"]').forEach((r) => {
@@ -235,14 +247,17 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
   const addSrc = $("btnAddSrc");
   if (addSrc) {
     addSrc.onclick = () => {
-      state.suppliedSources.push({
-        title: `Source #${state.suppliedSources.length + 1}`,
-        url: "https://example.org",
-        excerpt: "Primary summary.",
-      });
+      state.suppliedSources.push({ title: "", url: "", excerpt: "" });
       render();
+      $(`sourceTitle${state.suppliedSources.length - 1}`)?.focus();
     };
   }
+  document.querySelectorAll("[data-src-field]").forEach((field) => {
+    field.oninput = () => {
+      state.suppliedSources[Number(field.dataset.srcIndex)][field.dataset.srcField] = field.value;
+      refreshPrompt();
+    };
+  });
   document.querySelectorAll("[data-rm-src]").forEach((b) => {
     b.onclick = () => {
       state.suppliedSources.splice(Number(b.dataset.rmSrc), 1);
@@ -274,29 +289,29 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
 
   const runImp = $("btnRunImport");
   if (runImp) {
-    runImp.onclick = () => {
-      const res = extractJsonTolerant(state.answerText);
-      if (!res.ok) {
-        state.importBanner = res.truncated
-          ? { kind: "warn", title: t("importCutoffTitle"), msg: t("importCutoffBody"), continuePrompt: true }
-          : { kind: "error", title: t("importErrTitle"), msg: t("importErrBody") };
+    runImp.onclick = async () => {
+      if (state.importing) return;
+      state.importing = true;
+      runImp.disabled = true;
+      try {
+        const res = extractJsonTolerant(state.answerText);
+        if (!res.ok && res.truncated) {
+          state.importBanner = { kind: "warn", title: t("importCutoffTitle"), msg: t("importCutoffBody"), continuePrompt: true };
+          return;
+        }
+        if (!res.ok) throw new Error(res.error);
+        await importAnalysis(res.data);
+        state.importBanner = res.repairs
+          ? { kind: "ok", title: t("savedToast"), msg: tt("importRecovered", { n: res.repairs }) }
+          : null;
+      } catch (error) {
+        state.importBanner = { kind: "error", title: t("importErrTitle"), msg: t(
+          error?.code === "WORKSPACE_EXISTS" ? "workspaceConflict" : "importErrBody",
+        ) };
+      } finally {
+        state.importing = false;
         render();
-        return;
       }
-      state.analysis = normalizeAnalysis(res.data, {
-        defaultLens: state.lens,
-        defaultLang: state.analysisLang,
-        defaultTopic: state.topic,
-        sourceAccess: state.sourceAccess,
-      });
-      state.humanApproved = false;
-      state.importBanner = res.repairs
-        ? { kind: "ok", title: t("savedToast"), msg: tt("importRecovered", { n: res.repairs }) }
-        : null;
-      state.phase = 2;
-      state.activeTab = "case";
-      state.selectedLayer = "all";
-      render();
     };
   }
 

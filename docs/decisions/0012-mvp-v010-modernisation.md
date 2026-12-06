@@ -13,6 +13,8 @@ After prototype iterations `v1`–`v11` and an independent four-expert council a
 
 1. **Product Version Epoch Reset (`0.1.0`):**
    - Retire experimental `2.1.0-alpha.58` prerelease numbering and reset the declared product version to SemVer `0.1.0` (`package.json`, `package-lock.json`, `index.html`, `README.md`, `docs/VERSIONING.md`, `docs/capability-authority-map.md`, `docs/product-ui-execution-plan.md`, `CHANGELOG.md`).
+   - Keep already-pushed historical tags (`v2.1.0-alpha.45`–`v2.1.0-alpha.58`) immutable as historical records; resolve the active release epoch via `package.json` on `main` or `git describe --tags --first-parent --match "v0.*" main` since `0.1.0` intentionally restarts below `2.1.0-alpha.*`.
+   - Keep GitFlow (`feature/*` -> `develop`, `release/X.Y.Z` -> `main`, annotated tags `vX.Y.Z` on `main` only).
 2. **Preserve Compatibility Namespaces:**
    - Human-facing titles use **Strategic** and **Biopolitics** cleanly, while internal machine contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, local workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`, review/resolution ledgers, and recovery journal) stay frozen so existing saved data and core libraries remain valid.
 3. **Eliminate Last Architecture Cycle (`resolution-ledger.js`):**
@@ -23,6 +25,7 @@ After prototype iterations `v1`–`v11` and an independent four-expert council a
 5. **Epistemic Integrity & Conceptual Mode:**
    - First-visit landing presents Topic Starters and an immediate `"Or explore a finished example first"` CTA.
    - Conceptual draft mode (`evidenceAccess = "none"` with 0 sources) displays a calm neutral status instead of red blockers while keeping Verified publication gated until real sources are verified by a human.
+   - Saved work remains available through the existing workspace database and bundle contract. The v11 UI restores the last workspace and saves human review locally (decision d107).
    - Targeted 1-pass AI repair proposals attach `proposedUrl` only and never auto-verify; *"Keep as unsourced claim"* provides an explicit safe exit.
 
 ## Consequences

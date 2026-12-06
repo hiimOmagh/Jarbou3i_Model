@@ -4,8 +4,9 @@ import ar from "./locales/ar.js";
 import en from "./locales/en.js";
 import fr from "./locales/fr.js";
 import { createPlatformRuntime } from "./core/platform-runtime.js";
-import { LAYER_META } from "./core/mvp-parser.js";
+import { LAYER_META, normalizeAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./core/mvp-parser.js";
 import { buildGeneratedPrompt } from "./core/mvp-prompts.js";
+import { createWorkbenchWorkspaces, isWorkspaceBundle } from "./core/mvp-workspace.js";
 import { createStrategicLensAdapter } from "./lenses/strategic/adapter.js";
 import { createBiopoliticalLensAdapter } from "./lenses/biopolitical/adapter.js";
 import { cloneSample } from "./features/topic-starters.js";
@@ -16,6 +17,7 @@ import { createDialogsController } from "./features/mvp-dialogs.js";
 
 const I18N = { ar, en, fr };
 const SETTINGS_KEY = "jarbou3i-model-settings";
+const TAB_WORKSPACE_KEY = "jarbou3i-tab-workspace";
 const $ = (id) => document.getElementById(id);
 
 const metaVersion = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "0.1.0";
@@ -55,6 +57,8 @@ const PLATFORM = createPlatformRuntime({
 });
 
 const activeLensAdapter = (lens = state.lens) => PLATFORM.registry.get(lens);
+const workspaces = createWorkbenchWorkspaces();
+let activeWorkspace = null;
 
 const state = {
   uiLang: PLATFORM.bootSettings.lang || "ar",
@@ -67,13 +71,7 @@ const state = {
   depth: "focused",
   sourceAccess: "none",
   moreOptsOpen: false,
-  suppliedSources: [
-    {
-      title: "EU Chips Act Regulation (EU) 2023/1781",
-      url: "https://eur-lex.europa.eu/eli/reg/2023/1781/oj",
-      excerpt: "Establishes €43B framework for first-of-a-kind European fabs.",
-    },
-  ],
+  suppliedSources: [],
   topicError: false,
   answerText: "",
   importBanner: null,
@@ -89,18 +87,11 @@ const state = {
 
 const t = (k) => (I18N[state.uiLang] && I18N[state.uiLang][k]) || I18N.en[k] || k;
 const tt = (k, vars = {}) => t(k).replace(/\{(\w+)\}/g, (m, key) => (vars[key] !== undefined ? String(vars[key]) : m));
-const loc = (v) => (v && typeof v === "object" && !Array.isArray(v)) ? (v[state.uiLang] || v.en || "") : (v || "");
+const loc = (v) => String((v && typeof v === "object" && !Array.isArray(v))
+  ? v[state.uiLang] || v.en || v.ar || v.fr || "" : v ?? "");
 
 function persistSettings() {
-  try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      lang: state.uiLang,
-      analysisLang: state.analysisLang,
-      theme: state.theme,
-    }));
-  } catch {
-    // Ignore storage quota or restricted-mode errors for UI preferences.
-  }
+  PLATFORM.settings.update({ lang: state.uiLang, analysisLang: state.analysisLang, theme: state.theme });
 }
 
 let toastTimer = null;
@@ -196,6 +187,9 @@ function syncChrome() {
 let dialogs = null;
 
 function loadExample() {
+  if (state.importing) return;
+  if (state.analysis && !state.analysis.isExample && !window.confirm(t("replaceWithExample"))) return;
+  activeWorkspace = null;
   state.analysis = activeLensAdapter().createSample({ lang: state.uiLang });
   state.importBanner = null;
   state.topicError = false;
@@ -206,25 +200,85 @@ function loadExample() {
   render();
 }
 
+function activateWorkspace(active) {
+  activeWorkspace = active;
+  state.analysis = active.analysis;
+  state.humanApproved = active.approved ? active.analysis : false;
+  state.lens = active.analysis.analysis_lens;
+  state.analysisLang = active.analysis.language;
+  state.sourceAccess = active.sourceAccess;
+  state.phase = 2;
+  state.activeTab = "case";
+  state.selectedLayer = "all";
+  state.searchFilter = "";
+  state.connFilter = "all";
+  state.repairPatchText = "";
+  if (active.workspace) {
+    const id = active.workspace.workspace_id;
+    PLATFORM.settings.update({ activeWorkspaceId: id });
+    try { window.sessionStorage.setItem(TAB_WORKSPACE_KEY, id); } catch { /* Use the device setting on reload. */ }
+  }
+}
+
+async function importAnalysis(data) {
+  if (isWorkspaceBundle(data)) {
+    activateWorkspace(await workspaces.importBundle(data));
+    return;
+  }
+  if (data.artifact && (data.artifact !== WORKBENCH_ANALYSIS_ARTIFACT || data.artifact_version !== 1)) {
+    throw new Error("Unsupported analysis artifact.");
+  }
+  const raw = data.artifact === WORKBENCH_ANALYSIS_ARTIFACT ? data.analysis : data;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid analysis.");
+  const payload = !raw.layers && raw.result && typeof raw.result === "object" && !Array.isArray(raw.result)
+    ? raw.result : raw;
+  const analysis = normalizeAnalysis(payload, {
+    defaultLens: state.lens,
+    defaultLang: state.analysisLang,
+    defaultTopic: state.topic,
+    sourceAccess: state.sourceAccess,
+  });
+  try {
+    activateWorkspace(await workspaces.create(payload, analysis, state.sourceAccess, state.suppliedSources));
+  } catch {
+    activateWorkspace({ analysis, approved: false, sourceAccess: state.sourceAccess });
+    showToast(t("workspaceSaveError"), "crit");
+  }
+}
+
+async function saveReview() {
+  if (!activeWorkspace?.workspace || activeWorkspace.analysis !== state.analysis) return;
+  try {
+    await workspaces.saveReview(activeWorkspace, state.humanApproved === state.analysis);
+  } catch {
+    showToast(t("workspaceSaveError"), "crit");
+  }
+}
+
 function renderMain() {
   const host = $("regionHost");
   if (!host) return;
   PLATFORM.performance.measure(`render.phase${state.phase}`, () => {
     if (state.phase === 1) {
       host.innerHTML = renderPhaseAsk(state, { t, tt, loc });
-      bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText });
+      bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings });
     } else if (state.phase === 2) {
       host.innerHTML = renderPhaseExplore(state, { t, tt, loc });
       bindPhaseExploreEvents(state, {
         $,
         render,
         renderMain,
+        saveReview,
         openInspector: dialogs.openInspector,
         openRepair: dialogs.openRepair,
       });
     } else {
-      host.innerHTML = renderPhaseExport(state, { t, tt, loc });
-      bindPhaseExportEvents(state, { $, t, loc, appVersion: metaVersion, render, showToast });
+      const current = activeWorkspace?.workspace && activeWorkspace.analysis === state.analysis ? activeWorkspace : null;
+      host.innerHTML = renderPhaseExport(state, { t, tt, loc, hasWorkspace: Boolean(current) });
+      bindPhaseExportEvents(state, {
+        $, t, loc, appVersion: metaVersion, render, showToast, saveReview,
+        buildBundle: current ? () => workspaces.bundle(current) : null,
+      });
     }
   });
 }
@@ -233,11 +287,10 @@ function render() {
   PLATFORM.renderer.renderAll();
 }
 
-dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText });
+dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview });
 
 function setUiLanguage(lang) {
   state.uiLang = lang;
-  state.analysisLang = lang;
   persistSettings();
   render();
 }
@@ -302,6 +355,19 @@ globalThis.Jarbou3iPlatformDiagnostics = Object.freeze({
   }),
 });
 
+try {
+  let id = PLATFORM.bootSettings.activeWorkspaceId;
+  try { id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) || id; } catch { /* Use the device setting. */ }
+  const saved = await workspaces.restore(id);
+  if (saved) {
+    activateWorkspace(saved);
+    state.topic = loc(saved.analysis.subject.title);
+  }
+} catch {
+  showToast(t("workspaceRestoreError"), "crit");
+}
+
 PLATFORM.performance.measure("boot.initialize", () => {
+  $("regionHost").removeAttribute("aria-busy");
   PLATFORM.renderer.renderAll();
 });

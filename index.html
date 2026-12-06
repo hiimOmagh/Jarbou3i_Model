@@ -24,9 +24,17 @@
 <link rel="modulepreload" href="src/locales/en.js" />
 <link rel="modulepreload" href="src/locales/fr.js" />
 <link rel="modulepreload" href="src/core/mvp-parser.js" />
+<link rel="modulepreload" href="src/strategic-schema-validator.js" />
+<link rel="modulepreload" href="src/biopolitics-schema-validator.js" />
 <link rel="modulepreload" href="src/core/mvp-prompts.js" />
 <link rel="modulepreload" href="src/core/mvp-gate.js" />
 <link rel="modulepreload" href="src/core/mvp-export.js" />
+<link rel="modulepreload" href="src/core/mvp-workspace.js" />
+<link rel="modulepreload" href="src/core/workspace-storage.js" />
+<link rel="modulepreload" href="src/core/workspace-contract.js" />
+<link rel="modulepreload" href="src/core/canonical-json.js" />
+<link rel="modulepreload" href="src/core/resolution-ledger.js" />
+<link rel="modulepreload" href="src/core/review-ledger.js" />
 <link rel="modulepreload" href="src/core/platform-runtime.js" />
 <link rel="modulepreload" href="src/core/lens-registry.js" />
 <link rel="modulepreload" href="src/core/localization.js" />
@@ -110,7 +118,13 @@
     </header>
 
     <main class="j-main" id="mainContent" tabindex="-1">
-      <div id="regionHost"></div>
+      <div id="regionHost" aria-busy="true">
+        <div class="j-platform-sec" aria-hidden="true">
+          <div class="j-skeleton j-skeleton-heading"></div>
+          <div class="j-skeleton j-skeleton-line"></div>
+          <div class="j-skeleton j-skeleton-panel"></div>
+        </div>
+      </div>
     </main>
   </div>
 

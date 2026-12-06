@@ -11,6 +11,9 @@ superseded, but its history is not rewritten.
 | [ADR-0004](0004-research-dossier-store.md) | Accepted | The research dossier lives in its own database, beside the workspaces |
 | [ADR-0005](0005-sources-in-the-dossier-record.md) | Accepted | Sources and excerpts live in the dossier record, format 2 |
 | [ADR-0006](0006-promotion-through-resolution.md) | Accepted | An excerpt becomes evidence only through a committed resolution |
+| [ADR-0007](0007-ai-interchange-boundary.md) | Accepted | Compile AI interchange locally |
+| [ADR-0008](0008-lossless-report-payload.md) | Accepted | Embed the normalized analysis JSON in reports |
+| [ADR-0009](0009-canonical-json-leaf.md) | Accepted | Share canonical JSON through a leaf module |
 | [ADR-0010](0010-case-archive.md) | Proposed | A unified case archive preserves separate authorities |
 | [ADR-0011](0011-dependency-migration-gate.md) | Accepted | Dependency boundary gate and strangler migration guard |
 | [ADR-0012](0012-mvp-v010-modernisation.md) | Accepted | MVP v0.1.0 modernisation, SemVer reset, 3-step workbench rebuild, and cycle elimination |
@@ -18,4 +21,3 @@ superseded, but its history is not rewritten.
 `Proposed` means the decision is part of an unmerged implementation package.
 After the package is accepted, the status becomes `Accepted` in a dedicated
 documentation change or as part of the merge candidate.
-`ADR-0011` ([dependency migration gate](0011-dependency-migration-gate.md)) is Proposed.

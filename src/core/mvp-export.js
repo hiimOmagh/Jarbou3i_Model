@@ -1,5 +1,18 @@
 /* Standalone CSP-safe HTML report and canonical JSON export builders. */
 
+import { sourceUrl } from "./mvp-gate.js";
+import { canonicalAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
+
+export function safeLayerColor(value) {
+  const allowed = /^(?:var\(--j-(?:l[1-9]|signal)\)|#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8}))$/i;
+  return typeof value === "string" && allowed.test(value) ? value : "var(--j-signal)";
+}
+
+export function safeFilenameStem(value) {
+  const stem = String(value ?? "").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  return !stem || /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(stem) ? "jarbou3i" : stem;
+}
+
 export function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -38,12 +51,15 @@ export function buildExportReportHtml({
       const items = (l.records || [])
         .map((r) => `<li><strong>[${escapeHtml(r.id)}] ${escapeHtml(loc(r.title))}</strong>: ${escapeHtml(loc(r.detail))}</li>`)
         .join("");
-      return `<section class="layer"><h2>${l.num}. ${escapeHtml(loc(l.name))}</h2><ul>${items}</ul></section>`;
+      return `<section class="layer"><h2>${escapeHtml(l.num)}. ${escapeHtml(loc(l.name))}</h2><ul>${items}</ul></section>`;
     })
     .join("");
 
   const evHtml = (analysis.evidence || [])
-    .map((e) => `<li>[${escapeHtml(e.id)}] (${escapeHtml(t("ev_" + e.status))}) — ${escapeHtml(loc(e.title))}${e.url ? ` — <a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.url)}</a>` : ""}</li>`)
+    .map((e) => {
+      const url = sourceUrl(e.url);
+      return `<li>[${escapeHtml(e.id)}] (${escapeHtml(t("ev_" + e.status))}) — ${escapeHtml(loc(e.title))}${url ? ` — <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>` : ""}</li>`;
+    })
     .join("");
 
   const canonical = buildCanonicalJsonPayload({ analysis, appVersion });
@@ -52,6 +68,7 @@ export function buildExportReportHtml({
 <html lang="${escapeHtml(reportLang)}" dir="${isRtl ? "rtl" : "ltr"}">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="app-version" content="${escapeHtml(appVersion)}" />
 <title>${escapeHtml(loc(analysis.subject?.title))}</title>
@@ -92,11 +109,14 @@ export function buildCanonicalJsonPayload({
   appVersion = "0.1.0",
   exportedAt = new Date().toISOString(),
 }) {
+  const canonical = canonicalAnalysis(analysis);
+  if (canonical) return structuredClone(canonical);
+  const { analysis_contract, schema_version, ...workbenchAnalysis } = analysis;
   return {
+    artifact: WORKBENCH_ANALYSIS_ARTIFACT,
+    artifact_version: 1,
     app_version: appVersion,
-    schema_version: analysis.schema_version,
-    analysis_contract: analysis.analysis_contract,
-    ...analysis,
+    analysis: workbenchAnalysis,
     exported_at: exportedAt,
   };
 }

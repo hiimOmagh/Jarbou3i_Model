@@ -1,7 +1,7 @@
 /* Phase 2 (Explore): At-a-glance brief, Transit model map, Case file, Connections SVG, Evidence & notes. */
 
 import { computeGate } from "../core/mvp-gate.js";
-import { escapeHtml } from "../core/mvp-export.js";
+import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
 
@@ -16,7 +16,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
   const statusText = gate.mode === "needs_check"
-    ? tt("status_needs_check", { n: gate.unverified + gate.disputed })
+    ? tt("status_needs_check", { n: gate.blockers })
     : t(`status_${gate.mode}`);
 
   const mapHtml = `
@@ -100,11 +100,11 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
           </section>`;
       }).join("")}`;
   } else if (state.activeTab === "connections") {
-    const recIndex = {};
+    const recIndex = Object.create(null);
     a.layers.forEach((l) => l.records.forEach((r) => { recIndex[r.id] = { layer: l, rec: r }; }));
     const isGap = (c) => [...(recIndex[c.from]?.rec.refs || []), ...(recIndex[c.to]?.rec.refs || [])].some((eid) => {
       const ev = a.evidence.find((x) => x.id === eid);
-      return ev && ev.status !== "verified" && ev.status !== "waived";
+      return !ev || (ev.status !== "verified" && ev.status !== "waived");
     });
     const conns = (a.connections || []).filter((c) => state.connFilter === "all" || isGap(c));
     tabBody = `
@@ -120,7 +120,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
       </div>
       <div class="j-conn-grid">
         ${conns.map((c) => `
-          <div class="j-conn-card" style="--j-layer:${isGap(c) ? "var(--j-warn)" : c.layerColor}">
+          <div class="j-conn-card" style="--j-layer:${isGap(c) ? "var(--j-warn)" : safeLayerColor(c.layerColor)}">
             <div class="j-chip-row j-conn-endpoints">
               <button class="j-ref-chip" type="button" data-open-rec="${escapeHtml(recIndex[c.from]?.layer.id || "")}:${escapeHtml(c.from)}">${escapeHtml(c.from)}</button>
               ${ICONS.arrow}
@@ -150,6 +150,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
               </div>
               <h3 class="j-ev-title" dir="auto">${escapeHtml(loc(ev.title))}</h3>
               <p class="j-ev-url">${ev.url ? `<span class="j-code" dir="ltr">${escapeHtml(ev.url)}</span>` : (ev.proposedUrl ? escapeHtml(tt("proposedHint", { url: ev.proposedUrl })) : `<em>${escapeHtml(t("noUrl"))}</em>`)}</p>
+              ${ev.quote ? `<blockquote dir="auto">${escapeHtml(loc(ev.quote))}</blockquote>` : ""}
               ${citing.length ? `<div class="j-chip-row j-citing-row"><span class="j-sec-note">${escapeHtml(t("citingClaimsLabel"))}:</span>${citing.map((c) => `<button class="j-ref-chip" type="button" data-open-rec="${escapeHtml(c.lid)}:${escapeHtml(c.rid)}">${escapeHtml(c.rid)}</button>`).join("")}</div>` : ""}
               <details class="j-more-opts j-ev-details">
                 <summary>${ICONS.chevDown}<span>${escapeHtml(t("evDetailsToggle"))}</span></summary>
@@ -193,7 +194,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
           <button class="j-btn" data-size="sm" data-variant="primary" type="button" id="btnAskOwn"><span>${escapeHtml(t("askOwnCta"))}</span>${ICONS.arrow}</button>
         </div>`
       : ""}
-    ${state.importBanner
+    ${state.importBanner?.kind === "ok"
       ? `<div class="j-note" data-tone="ok" role="status"><span>${escapeHtml(state.importBanner.msg)}</span></div>`
       : ""}
 
@@ -229,7 +230,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     </section>`;
 }
 
-export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspector, openRepair }) {
+export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspector, openRepair, saveReview }) {
   const backP1 = $("btnBackP1");
   if (backP1) backP1.onclick = () => { state.phase = 1; render(); };
 
@@ -307,21 +308,25 @@ export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspe
     b.onclick = () => openInspector("evidence", b.dataset.evVerify, null, b);
   });
   document.querySelectorAll("[data-ev-act]").forEach((b) => {
-    b.onclick = () => {
-      const [eid, st] = b.dataset.evAct.split(":");
+    b.onclick = async () => {
+      const separator = b.dataset.evAct.lastIndexOf(":");
+      const eid = b.dataset.evAct.slice(0, separator);
+      const st = b.dataset.evAct.slice(separator + 1);
       const ev = state.analysis?.evidence.find((x) => x.id === eid);
       if (!ev) return;
       ev.status = st;
       state.humanApproved = false;
+      await saveReview();
       render();
     };
   });
   document.querySelectorAll("[data-note-toggle]").forEach((b) => {
-    b.onclick = () => {
+    b.onclick = async () => {
       const n = state.analysis?.notes.find((x) => x.id === b.dataset.noteToggle);
       if (!n) return;
       n.disposition = n.disposition === "open" ? "resolved" : "open";
       state.humanApproved = false;
+      await saveReview();
       render();
     };
   });

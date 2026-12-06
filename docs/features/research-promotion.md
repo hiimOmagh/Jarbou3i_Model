@@ -87,6 +87,61 @@ typing it into the canonical editor field by field.
   revision, evidence id). The pointer is the case's memory, not proof: the
   committed revision and its resolution record are.
 
+After a reload, new promotions can recover an interrupted second write. The
+approved workspace write retains a promotion receipt in workspace metadata:
+case/excerpt/source/evidence ids, promotion kind, proposal and revision anchors,
+and checksums. The resolution ledger hashes that same promotion context into
+its committed record. Receipts travel in workspace exports but contain no raw
+excerpt, locator, source title, URL or date. Case-only material stays in the
+dossier; canonical evidence and reviewer rationale still travel as approved.
+The ledger binds the proposal checksum to the committed revision. This
+adds no canonical fields and changes neither workspace nor dossier versions.
+
+Opening saved work verifies both records, the receipt, the committed ledger
+binding, the linked case revision/checksum and the isolated evidence change.
+Only then can it add a missing case pointer. A checksum comparison detects
+Changed since without retaining the original source/excerpt text. Deleted
+excerpts (including deletion with their source) retire receipts without a
+repair. A stored pointer matching the latest committed promotion retires older
+receipts for that target, including repeated fills. Conflicting pointers,
+multiple commits without a matching latest pointer, invalid proof and full
+lists remain explicit repairs until the stored data is repaired or replaced;
+there is no automatic expiry or guessed winner. Failed saves can clear on
+reopening once storage is writable. No repair is permanent solely because of
+intentional deletion or an already-saved latest promotion. A concurrent
+case write triggers one retry with the proof recomputed on the newest case.
+Independent recovered pointers share one dossier revision; repeated opening
+changes nothing once those pointers exist. Single and batch recovery both use
+recovery time for updated_at and original commit time for promoted_at.
+
+New receipts hash the dossier identity, revision and full-dossier checksum
+(`revision-sha256`), binding the full content even across divergent copies at
+the same revision. An excerpt guess alone cannot reproduce this commitment;
+receipts expose neither raw case text nor the full-dossier checksum. Any
+revision or content change conservatively marks `changed_since`, even if only
+unrelated fields changed. Legacy text-hash receipts with missing pointers require explicit
+ambiguous manual repair. Existing saved pointers remain authoritative.
+
+A workspace caps unique verified receipts for the current case at 100 when
+preparing another promotion. It prunes oldest counted receipts only after verifying the workspace, dossier, receipt,
+committed resolution and saved latest pointer (including superseded fills),
+or intentional excerpt deletion. Recovery performed only in memory does not
+qualify: the pointer must already exist in the supplied saved dossier. Receipts
+for another case, invalid proofs, legacy-ambiguous receipts and exact duplicates
+are retained outside the count, so they cannot permanently block this case.
+Pending recovery is always retained. If too few counted receipts are retired,
+preparation refuses the new promotion and tells the user in AR/EN/FR to open
+the case's saved analyses and save missing links or repair conflicts. The total
+stored receipt list may exceed 100 across cases or imported excluded receipts;
+each case must meet its count before another promotion. Ledger history is
+retained and existing legacy hashes in that history are not rewritten.
+
+Older workspaces without receipts remain unchanged: matching claim text or
+source fields cannot establish promotion attribution. Their missing pointers
+require manual comparison with revision history. Receipts are consistency
+proof, not authenticated authorship. The editor recovery journal and its
+existing recovery states are unaffected.
+
 **Non-goals:** a source appendix in reports or bundles; relating evidence to
 a source by anything but its link or title; the app or the AI choosing a
 judgement field (basis, confidence, strength, type, tier, fit, verification);
@@ -422,9 +477,11 @@ promotions[] { workspace_id, revision_id, evidence_id, promoted_at,
   could not save it." with the reason and Save again. It never uses the
   case's "Not saved… your text is still here" or "Open the case again".
   Save again lasts while the page is open and replaces Make it evidence on
-  that excerpt. After a reload or crash the pointer is not rebuilt: the
-  revision stays, and the source's "In this analysis: E7" line still shows
-  the evidence. The revision and its resolution record remain the proof.
+  that excerpt. After a reload or crash, opening saved work can recover the
+  pointer from a retained promotion receipt and its committed resolution.
+  Missing or ambiguous proof remains a repair notice; older records without
+  receipts are not inferred from the source's "In this analysis: E7" line.
+  The revision and its resolution record remain the evidence authority.
 - **The analysis moves on.** A later revision that removes or changes the
   evidence leaves the pointer naming its revision; the fold says "No longer
   in this analysis" when the id is gone from the head.

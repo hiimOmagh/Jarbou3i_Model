@@ -220,6 +220,7 @@
   background: var(--j-panel); color: var(--j-fg); font-size: var(--j-t-14); font-weight: 600;
 }
 .j-flow-example:hover { border-color: var(--j-ink); }
+.j-flow-example:active { transform: scale(.98); }
 
 .j-flow-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--j-s-3); }
 .j-flow-choice {
@@ -228,6 +229,7 @@
   transition: border-color var(--j-dur-1) var(--j-ease-out), background-color var(--j-dur-1) var(--j-ease-out);
 }
 .j-flow-choice:hover { border-color: var(--j-line-strong); }
+.j-flow-choice:active { transform: scale(.98); }
 .j-flow-choice b { font-size: var(--j-t-18); }
 .j-flow-choice span { color: var(--j-fg-muted); font-size: var(--j-t-13); }
 /* The chosen one: an ink edge and a station ring in its corner. */

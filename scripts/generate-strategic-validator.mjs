@@ -26,12 +26,12 @@ if (/\brequire\s*\(/.test(generated)) {
 }
 
 const browserModule = `/* Generated from schema/strategic-analysis.schema.json. Do not edit by hand. */
-(function attachStrategicSchemaValidators(root) {
+export const strategicSchemaValidators = (function attachStrategicSchemaValidators(root) {
   "use strict";
   const module = { exports: {} };
   const exports = module.exports;
 ${generated}
-  root.Jarbou3iStrategicSchemaValidators = Object.freeze(module.exports);
+  return root.Jarbou3iStrategicSchemaValidators = Object.freeze(module.exports);
 })(typeof window !== "undefined" ? window : globalThis);
 `;
 

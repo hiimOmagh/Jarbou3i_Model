@@ -6,7 +6,7 @@ import { applyRepairPatchToAnalysis, sourceUrl } from "../core/mvp-gate.js";
 import { escapeHtml } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 
-export function createDialogsController(state, { $, t, tt, loc, render, showToast, copyText }) {
+export function createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview }) {
   function openDialog(dlg, trigger) {
     if (!dlg || dlg.open) return;
     state.lastTrigger = trigger || document.activeElement;
@@ -60,7 +60,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
       $("inspFoot").innerHTML = `
         <button class="j-btn" data-variant="primary" type="button" id="btnInspVerify">${escapeHtml(t("verifyBtn"))}</button>
         <button class="j-btn" type="button" id="btnInspOk">${escapeHtml(t("closeBtn"))}</button>`;
-      $("btnInspVerify").onclick = () => {
+      $("btnInspVerify").onclick = async () => {
         const u = sourceUrl($("inpEvUrl").value);
         if (!u) {
           showToast(t("needsUrlToast"));
@@ -72,6 +72,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         ev.quote = $("inpEvQuote").value.trim();
         ev.status = "verified";
         state.humanApproved = false;
+        await saveReview();
         $("inspectorDialog").close();
         render();
         showToast(`${ev.id} · ${t("ev_verified")}`);
@@ -108,7 +109,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     openDialog($("repairDialog"), trigger);
   }
 
-  function applyRepairPatch() {
+  async function applyRepairPatch() {
     const parsed = extractJsonTolerant($("inpRepairPatch")?.value || state.repairPatchText);
     if (!parsed.ok) {
       showToast(t("repairErrToast"));
@@ -117,6 +118,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     const proposals = applyRepairPatchToAnalysis(state.analysis, parsed.data);
     state.humanApproved = false;
     state.repairPatchText = "";
+    await saveReview();
     $("repairDialog").close();
     render();
     showToast(proposals ? tt("repairAppliedToast", { n: proposals }) : t("repairNoneToast"));
@@ -130,7 +132,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         <strong>MVP v0.1.0 Consensus (4-Expert Council Audit)</strong>
         <p class="j-sec-note">Built from independent audits by Product/MVP, Transit UX/A11y, AI Reliability, and Principal Architecture experts.</p>
       </div>
-      <h3 class="j-title j-council-h3">1. Product &amp; AI Reliability</h3>
+      <h3 class="j-title j-council-h3">1. Product &amp; AI Reliability Fixes</h3>
       <ul class="j-council-list">
         <li><strong>Single 3-Step Model:</strong> Ask &rarr; Explore &rarr; Export (streamlined MVP without competing rails, command palette, or legacy modal clutter).</li>
         <li><strong>Tolerant Parser + Normalization:</strong> Handles fenced <code>json</code> blocks, prose wrappers, trailing commas, comments, and truncation across Strategic &amp; Biopolitics schemas.</li>
@@ -140,6 +142,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
       <ul class="j-council-list">
         <li><strong>0.1.0 (Reset Epoch):</strong> Retire experimental <code>2.1.0-alpha.58</code> while keeping internal contracts (<code>strategic-analysis-v1@1.1.0</code>, <code>biopolitical-training-map-v2@2.1.0</code>, IndexedDB <code>format_version: 3</code>) frozen.</li>
         <li><strong>Zero Dependency Cycles:</strong> Broke the <code>workspace-contract &lt;-&gt; resolution-transaction</code> SCC via <code>resolution-ledger.js</code> and migrated overlays to native <code>&lt;dialog&gt;</code> + <code>inert</code>.</li>
+        <li><strong>1.0.0 (Validated Release):</strong> Complete GATE-0 human trials, native AR/FR wording reviews, and screen-reader sign-off.</li>
       </ul>`;
     openDialog($("councilDialog"), trigger);
   }

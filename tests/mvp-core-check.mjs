@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import Ajv2020 from "ajv/dist/2020.js";
 import { LAYER_META, extractJsonTolerant, normalizeAnalysis } from "../src/core/mvp-parser.js";
 import { buildGeneratedPrompt, buildContinuePrompt, buildRepairPrompt } from "../src/core/mvp-prompts.js";
 import { sourceUrl, isConceptualDraftAnalysis, computeGate, applyRepairPatchToAnalysis } from "../src/core/mvp-gate.js";
@@ -13,6 +14,9 @@ import ar from "../src/locales/ar.js";
   assert.equal(res.ok, true);
   assert.ok(res.repairs >= 1, "expected at least one tolerant normalization");
   assert.equal(res.data.subject.title, "Red Sea");
+  assert.equal(extractJsonTolerant('A brace {in prose}.\n{"subject":{"title":"Case"}}').data?.subject.title, "Case");
+  const nestedFence = '```json\n{"subject":{"title":"A ```json example ```"}}\n```';
+  assert.equal(extractJsonTolerant(nestedFence).data?.subject.title, "A ```json example ```");
 
   const truncated = "```json\n{\"analysis_lens\":\"strategic\",\"subject\":{\"title\":\"Half";
   const cutRes = extractJsonTolerant(truncated);
@@ -33,6 +37,11 @@ import ar from "../src/locales/ar.js";
   assert.equal(normStrat.schema_version, "1.1.0");
   assert.equal(normStrat.layers.length, 6);
   assert.ok(normStrat.evidence.every((e) => e.status === "unverified"), "AI evidence must start unverified");
+  const strategicSchema = JSON.parse(fs.readFileSync(new URL("../schema/strategic-analysis.schema.json", import.meta.url), "utf8"));
+  const validate = new Ajv2020({ allErrors: true }).compile(strategicSchema);
+  const exported = buildCanonicalJsonPayload({ analysis: normStrat });
+  assert.ok(validate(exported), JSON.stringify(validate.errors));
+  assert.deepEqual(exported, stratFixture);
 
   const bioFixture = JSON.parse(fs.readFileSync(new URL("../fixtures/sample-analysis-bio-en.json", import.meta.url), "utf8"));
   const normBio = normalizeAnalysis(bioFixture, { defaultLens: "strategic", defaultLang: "en", sourceAccess: "web" });
@@ -40,6 +49,19 @@ import ar from "../src/locales/ar.js";
   assert.equal(normBio.analysis_contract, "biopolitical-training-map-v2");
   assert.equal(normBio.schema_version, "2.1.0");
   assert.equal(normBio.layers.length, 9);
+
+  const odd = normalizeAnalysis({
+    analysis_lens: "strategic", language: 4, subject: { title: 42 },
+    layers: [null, { id: "interests", records: [null, { title: 17, refs: "E1" }] }, null, null, null, null, null],
+    sources: [null, { id: "E1" }, { id: "E1" }],
+    audit: [null],
+  }, { defaultLang: "en" });
+  assert.equal(odd.analysis_lens, "strategic");
+  assert.equal(odd.language, "en");
+  assert.equal(odd.subject.title, "42");
+  assert.deepEqual(odd.layers[0].records[0].refs, ["E1"]);
+  assert.equal(odd.evidence.length, 1);
+  assert.doesNotThrow(() => normalizeAnalysis(null));
 }
 
 // 3. Epistemic gate & non-auto-verifying 1-pass repair patch.
@@ -73,10 +95,15 @@ import ar from "../src/locales/ar.js";
   assert.equal(sourced.evidence[0].status, "unverified");
   assert.equal(sourced.evidence[0].proposedUrl, "https://unctad.org/verified-2025");
 
-  // Safe exit: waiving or verifying clears blocker -> eligible -> approved.
+  // Waiving a source does not supply the evidence required for publication.
   sourced.evidence[0].status = "waived";
+  assert.equal(computeGate(sourced, sourced).mode, "needs_check");
+  assert.equal(computeGate({ ...sourced, evidence: [] }, sourced).mode, "needs_check");
+  sourced.evidence[0].status = "verified";
   assert.equal(computeGate(sourced, false).mode, "eligible");
   assert.equal(computeGate(sourced, sourced).mode, "approved");
+  sourced.layers[0].records = [{ refs: ["missing"] }];
+  assert.equal(computeGate(sourced, sourced).mode, "needs_check");
 }
 
 // 4. Prompt builders (conceptual / supplied untrusted isolation / web / continue / repair).
@@ -102,7 +129,10 @@ import ar from "../src/locales/ar.js";
     conceptualOnly: false,
     subject: { title: "<script>alert(1)</script>", thesis: "Thesis & <img onerror=1>", whoWantsWhat: "", whatChangesIt: "" },
     layers: [{ id: "interests", num: 1, name: { ar: "المصالح" }, records: [{ id: "I1", title: "T", detail: "</script><script>x()" }] }],
-    evidence: [{ id: "E1", title: "Bad \"Title\"", url: "https://example.org/?a=1&b=2", status: "verified" }],
+    evidence: [
+      { id: "E1", title: "Bad \"Title\"", url: "https://example.org/?a=1&b=2", status: "verified" },
+      { id: "E2", title: "Invalid URL", url: "javascript:alert(1)", status: "unverified" },
+    ],
     notes: [],
   };
   const gate = computeGate(malicious, malicious);
@@ -112,9 +142,12 @@ import ar from "../src/locales/ar.js";
   assert.ok(!html.includes("<script>alert(1)</script>"), "HTML title injected raw script tag");
   assert.ok(!html.includes("</script><script>x()"), "embedded script close tag escaped improperly");
   assert.ok(html.includes("\\u003c/script\\u003e"), "safeJsonForScript did not escape embedded script closing tag");
+  assert.ok(html.includes("default-src 'none'; style-src 'unsafe-inline'; img-src data:"));
+  assert.ok(!html.includes('href="javascript:'));
   assert.equal(escapeHtml("<&\"'>"), "&lt;&amp;&quot;&#39;&gt;");
   assert.equal(safeJsonForScript("</script>"), '"\\u003c/script\\u003e"');
   const jsonPayload = buildCanonicalJsonPayload({ analysis: malicious, appVersion: "0.1.0", exportedAt: "2026-12-06T00:00:00Z" });
+  assert.equal(jsonPayload.artifact, "jarbou3i-workbench-analysis");
   assert.equal(jsonPayload.app_version, "0.1.0");
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
 }

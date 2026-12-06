@@ -2,34 +2,33 @@
 
 import { sha256, WorkspaceContractError } from "./canonical-json.js";
 import {
+  canonicalDiff,
   CANONICAL_DIFF_FORMAT,
   CANONICAL_DIFF_VERSION,
-  canonicalDiff,
-  createResolutionLedger,
-  RESOLUTION_LEDGER_FORMAT,
-  RESOLUTION_LEDGER_VERSION,
   reviewerSnapshot,
+  timestamp,
   validateRestoreTransaction,
   verifyResolutionLedger,
 } from "./resolution-ledger.js";
-import { verifyWorkspace } from "./workspace-contract.js";
+import {
+  verifyWorkspace,
+} from "./workspace-contract.js";
 
 export {
+  canonicalDiff,
   CANONICAL_DIFF_FORMAT,
   CANONICAL_DIFF_VERSION,
-  canonicalDiff,
   createResolutionLedger,
   RESOLUTION_LEDGER_FORMAT,
   RESOLUTION_LEDGER_VERSION,
   verifyResolutionLedger,
-};
+} from "./resolution-ledger.js";
 
 export const RESOLUTION_PROPOSAL_FORMAT = "jarbou3i-resolution-proposal";
 export const RESOLUTION_PROPOSAL_VERSION = 1;
 
 const clone = (value) => structuredClone(value);
 const clean = (value) => String(value ?? "").trim();
-const validDate = (value) => Number.isFinite(Date.parse(value));
 
 function fail(code, message, details = {}) {
   throw new WorkspaceContractError(code, message, details);
@@ -39,12 +38,6 @@ function idFactoryDefault(prefix) {
   const id = globalThis.crypto?.randomUUID?.();
   if (!id) fail("ID_GENERATOR_UNAVAILABLE", "Secure resolution identifiers are unavailable.");
   return `${prefix}_${id}`;
-}
-
-function timestamp(clock) {
-  const value = typeof clock === "function" ? clock() : new Date().toISOString();
-  if (!validDate(value)) fail("INVALID_RESOLUTION_TIMESTAMP", "Resolution timestamps must be ISO-8601 values.");
-  return value;
 }
 
 function normalizeValidation(result) {
@@ -172,6 +165,7 @@ export async function commitResolution(workspace, proposal, {
     repository_revision_before: next.repository_revision,
     proposal_id: proposal.proposal_id,
     proposal_checksum: proposal.proposal_checksum,
+    ...(proposal.promotion ? { promotion: clone(proposal.promotion) } : {}),
     base_revision_id: head.revision_id,
     committed_revision_id: revisionId,
     committed_payload_checksum: payloadChecksum,

@@ -18,7 +18,50 @@
         "title": { "type": "string", "minLength": 1 },
         "created_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time" },
-        "archived_at": { "type": ["string", "null"], "format": "date-time" }
+        "archived_at": { "type": ["string", "null"], "format": "date-time" },
+        "answer_boundary": {
+          "type": "object",
+          "required": ["access", "sources"],
+          "properties": {
+            "access": { "enum": ["none", "provided", "web"] },
+            "sources": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "workbench_review": {
+          "type": "object",
+          "required": ["draft_checksum", "source_access", "approved", "evidence", "notes"],
+          "properties": {
+            "draft_checksum": { "$ref": "#/$defs/checksum" },
+            "source_access": { "enum": ["none", "provided", "web"] },
+            "approved": { "type": "boolean" },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "status", "url", "proposedUrl", "date", "quote"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "status": { "enum": ["unverified", "verified", "waived", "disputed"] },
+                  "url": { "type": "string" },
+                  "proposedUrl": { "type": "string" },
+                  "date": { "type": "string" },
+                  "quote": { "type": "string" }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "disposition"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "disposition": { "enum": ["open", "resolved"] }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "analysis_identity": {

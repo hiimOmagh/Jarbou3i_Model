@@ -14,6 +14,9 @@ async function settle(page) {
 for (const [lang, button] of [["en", "#langEn"], ["ar", "#langAr"], ["fr", "#langFr"]]) {
   test(`axe finds no WCAG A/AA/2.2 violations on Phase 1 & Phase 2 in ${lang}`, async ({ page }) => {
     await page.goto("./");
+    // Keep timed toast dismissal from starting a fade during either axe scan.
+    // Finishing existing animations alone cannot stop transitions started later.
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     await page.locator(button).click();
     await settle(page);
 

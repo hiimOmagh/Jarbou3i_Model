@@ -20,7 +20,7 @@ function pointerToken(value) {
   return String(value).replaceAll("~", "~0").replaceAll("/", "~1");
 }
 
-function timestamp(clock) {
+export function timestamp(clock) {
   const value = typeof clock === "function" ? clock() : new Date().toISOString();
   if (!validDate(value)) fail("INVALID_RESOLUTION_TIMESTAMP", "Resolution timestamps must be ISO-8601 values.");
   return value;
@@ -47,12 +47,7 @@ export function validateRestoreTransaction(transaction, code = "INVALID_RESTORE_
 function diffValues(before, after, path, changes) {
   if (canonicalStringify(before) === canonicalStringify(after)) return;
   if (Array.isArray(before) || Array.isArray(after)) {
-    changes.push({
-      operation: before === undefined ? "add" : after === undefined ? "remove" : "replace",
-      path: path || "/",
-      before: clone(before),
-      after: clone(after),
-    });
+    changes.push({ operation: before === undefined ? "add" : after === undefined ? "remove" : "replace", path: path || "/", before: clone(before), after: clone(after) });
     return;
   }
   if (isRecord(before) && isRecord(after)) {
@@ -60,12 +55,7 @@ function diffValues(before, after, path, changes) {
     for (const key of keys) diffValues(before[key], after[key], `${path}/${pointerToken(key)}`, changes);
     return;
   }
-  changes.push({
-    operation: before === undefined ? "add" : after === undefined ? "remove" : "replace",
-    path: path || "/",
-    before: clone(before),
-    after: clone(after),
-  });
+  changes.push({ operation: before === undefined ? "add" : after === undefined ? "remove" : "replace", path: path || "/", before: clone(before), after: clone(after) });
 }
 
 export function canonicalDiff(before, after) {
@@ -117,9 +107,7 @@ export async function verifyResolutionLedger(ledger, { workspace, cryptoImpl } =
       fail("INVALID_RESOLUTION_RECORD", "Committed resolutions require rationale and a clean validation snapshot.", { sequence: index + 1 });
     }
     if (workspace) {
-      if (record.workspace_id !== workspace.workspace_id) {
-        fail("RESOLUTION_WORKSPACE_MISMATCH", "Resolution record belongs to another workspace.");
-      }
+      if (record.workspace_id !== workspace.workspace_id) fail("RESOLUTION_WORKSPACE_MISMATCH", "Resolution record belongs to another workspace.");
       const committed = workspace.revisions.find((revision) => revision.revision_id === record.committed_revision_id);
       const base = workspace.revisions.find((revision) => revision.revision_id === record.base_revision_id);
       if (!committed || !base || committed.parent_revision_id !== base.revision_id
@@ -148,13 +136,9 @@ export async function verifyResolutionLedger(ledger, { workspace, cryptoImpl } =
       }
     }
     const expected = await sha256(recordBody(record), cryptoImpl);
-    if (expected !== record.record_hash) {
-      fail("RESOLUTION_RECORD_HASH_MISMATCH", "A resolution record failed integrity verification.", { sequence: index + 1 });
-    }
+    if (expected !== record.record_hash) fail("RESOLUTION_RECORD_HASH_MISMATCH", "A resolution record failed integrity verification.", { sequence: index + 1 });
     previousHash = record.record_hash;
   }
-  if (ledger.head_record_hash !== previousHash) {
-    fail("RESOLUTION_LEDGER_HEAD_MISMATCH", "Resolution ledger head does not match its record chain.");
-  }
+  if (ledger.head_record_hash !== previousHash) fail("RESOLUTION_LEDGER_HEAD_MISMATCH", "Resolution ledger head does not match its record chain.");
   return clone(ledger);
 }

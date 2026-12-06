@@ -1,0 +1,157 @@
+/* Bridge between the v11 review view and the versioned workspace repository. */
+
+import { createIndexedDbWorkspaceBackend, createWorkspaceRepository } from "./workspace-storage.js";
+import {
+  canonicalStringify, createWorkspace, createWorkspaceBundle, parseWorkspaceBundle, WORKSPACE_BUNDLE_FORMAT,
+} from "./workspace-contract.js";
+import { canonicalAnalysis, normalizeAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
+import { projectReviewLedger } from "./review-ledger.js";
+import { sourceUrl } from "./mvp-gate.js";
+
+const reviewStatuses = ["unverified", "verified", "waived", "disputed"];
+const sourceModes = ["none", "provided", "web"];
+
+export const isWorkspaceBundle = (value) => value.artifact === WORKSPACE_BUNDLE_FORMAT;
+
+function legacyVerification(workspace, payload) {
+  const history = new Map(workspace.revisions.map((revision) => [revision.revision_id, revision.canonical_payload]));
+  const byId = (analysis) => {
+    const items = analysis?.evidence?.items;
+    return new Map((Array.isArray(items) ? items : []).map((item) => [item?.id, item]));
+  };
+  const verifiedSource = (item) => item?.verification_status === "verified" && item.verified_by && item.verification_date &&
+    sourceUrl(item.source_url) ? JSON.stringify([sourceUrl(item.source_url), item.verified_by, item.verification_date]) : "";
+  const current = byId(payload);
+  const verified = new Set();
+  for (const record of workspace.resolution_ledger.records) {
+    if (record.transaction?.type === "revision_restore") continue;
+    const before = byId(history.get(record.base_revision_id));
+    const after = byId(history.get(record.committed_revision_id));
+    for (const [id, item] of after) {
+      const source = verifiedSource(item);
+      if (source && source !== verifiedSource(before.get(id)) && source === verifiedSource(current.get(id))) verified.add(id);
+    }
+  }
+  return verified;
+}
+
+function openWorkspace(workspace) {
+  const { canonical_payload: payload, payload_checksum: checksum } = workspace.working_draft;
+  const storedReview = workspace.metadata.workbench_review;
+  const review = storedReview?.draft_checksum === checksum ? storedReview : null;
+  const access = workspace.metadata.answer_boundary?.access;
+  const analysis = normalizeAnalysis(payload, {
+    defaultLens: workspace.analysis_identity.lens_id,
+    defaultLang: workspace.analysis_identity.language,
+    defaultTopic: workspace.metadata.title,
+    sourceAccess: sourceModes.includes(review?.source_access) ? review.source_access : access || "web",
+  });
+  analysis.analysis_id = workspace.analysis_identity.analysis_id || workspace.workspace_id;
+
+  const legacyNotes = projectReviewLedger(workspace.review_ledger, { currentDraftChecksum: checksum });
+  for (const task of legacyNotes.tasks.values()) {
+    task.notes.forEach((note, index) => analysis.notes.push({
+      id: `legacy-${task.task_key}-${index}`,
+      title: note.reviewer.display_name,
+      detail: note.note,
+      disposition: task.status === "completed" || task.status === "waived" ? "resolved" : "open",
+    }));
+  }
+  const evidence = new Map((Array.isArray(review?.evidence) ? review.evidence : []).map((item) => [item?.id, item]));
+  const verified = review ? new Set() : legacyVerification(workspace, payload);
+  for (const item of analysis.evidence) {
+    const saved = evidence.get(item.id);
+    if (!saved) {
+      if (verified.has(item.id)) item.status = "verified";
+      continue;
+    }
+    item.url = sourceUrl(saved.url);
+    item.proposedUrl = sourceUrl(saved.proposedUrl);
+    if (typeof saved.date === "string") item.date = saved.date;
+    if (typeof saved.quote === "string") item.quote = saved.quote;
+    if (reviewStatuses.includes(saved.status) && (saved.status !== "verified" || item.url)) {
+      item.status = saved.status;
+    }
+  }
+  const notes = new Map((Array.isArray(review?.notes) ? review.notes : []).map((item) => [item?.id, item?.disposition]));
+  for (const note of analysis.notes) {
+    const disposition = notes.get(note.id);
+    if (disposition === "resolved" || disposition === "open") note.disposition = disposition;
+  }
+  return session(workspace, analysis, review?.approved === true,
+    sourceModes.includes(review?.source_access) ? review.source_access : access || "web");
+}
+
+function session(workspace, analysis, approved, sourceAccess) {
+  return { workspace, analysis, approved, sourceAccess, pending: Promise.resolve() };
+}
+
+export function createWorkbenchWorkspaces({
+  repository = createWorkspaceRepository({ backend: createIndexedDbWorkspaceBackend() }),
+} = {}) {
+  return {
+    async restore(id) {
+      const selected = id ? await repository.get(id) : null;
+      if (selected) return openWorkspace(selected);
+      const entries = await repository.list();
+      const last = entries.find((entry) => entry.integrity_status === "verified");
+      return last ? openWorkspace(await repository.get(last.workspace_id)) : null;
+    },
+    async create(raw, analysis, sourceAccess, suppliedSources) {
+      const { analysis_id, analysis_lens, language } = analysis;
+      const payload = canonicalAnalysis(analysis) || {
+        ...raw, analysis_id, analysis_lens, language,
+        analysis_contract: WORKBENCH_ANALYSIS_ARTIFACT, schema_version: "1",
+      };
+      const workspace = await createWorkspace({
+        analysis: payload,
+        title: (typeof analysis.subject.title === "string" ? analysis.subject.title
+          : analysis.subject.title[analysis.language] || analysis.subject.title.en) || "Analysis",
+        manifest: {
+          id: analysis.analysis_lens,
+          contractId: analysis.analysis_contract,
+          schemaVersion: analysis.schema_version,
+          language,
+        },
+        answerBoundary: {
+          access: sourceAccess,
+          sources: sourceAccess === "provided" ? suppliedSources.map(({ title }) => title.trim()).filter(Boolean) : [],
+        },
+      });
+      return session(await repository.create(workspace), analysis, false, sourceAccess);
+    },
+    async importBundle(bundle) {
+      const workspace = await parseWorkspaceBundle(bundle);
+      const local = await repository.get(workspace.workspace_id);
+      if (local && canonicalStringify(local) !== canonicalStringify(workspace)) {
+        const error = new Error("A different revision of this workspace is already saved on this device.");
+        error.code = "WORKSPACE_EXISTS";
+        throw error;
+      }
+      return openWorkspace(local || await repository.create(workspace));
+    },
+    async bundle(active) {
+      await active.pending;
+      return createWorkspaceBundle(active.workspace);
+    },
+    saveReview(active, approved) {
+      const snapshot = {
+        source_access: active.sourceAccess,
+        approved,
+        evidence: active.analysis.evidence.map(({ id, status, url, proposedUrl, date, quote }) =>
+          ({ id, status, url, proposedUrl, date, quote: typeof quote === "string" ? quote : "" })),
+        notes: active.analysis.notes.map(({ id, disposition }) => ({ id, disposition })),
+      };
+      const write = active.pending.then(async () => {
+        const next = structuredClone(active.workspace);
+        const expectedRevision = next.repository_revision;
+        next.repository_revision += 1;
+        next.metadata.updated_at = new Date().toISOString();
+        next.metadata.workbench_review = { ...snapshot, draft_checksum: next.working_draft.payload_checksum };
+        active.workspace = await repository.replace(next, { expectedRevision });
+      });
+      active.pending = write.catch(() => {});
+      return write;
+    },
+  };
+}
