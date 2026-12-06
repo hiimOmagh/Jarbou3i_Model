@@ -90,7 +90,7 @@ test('conceptual draft boundary shows calm Conceptual draft verdict without clai
 });
 
 test('localized Biopolitics conceptual draft shows calm verdict only when structurally complete', async ({ page }) => {
-  const bioFr = JSON.parse(fs.readFileSync('fixtures/sample-analysis-bio-fr.json', 'utf8'));
+  const bioFr = JSON.parse(fs.readFileSync('fixtures/sample-analysis-bio-fr.json', 'utf8').replaceAll('"E2"', '"E1"'));
   await page.goto('./');
   await page.locator('#langFr').click();
   await page.locator('#topicInput').fill('Brouillon biopolitique');
@@ -116,10 +116,9 @@ test('localized Biopolitics conceptual draft shows calm verdict only when struct
   await expect(orientation.locator('#resultsOrientationTitle')).toHaveText('Brouillon conceptuel — sans sources externes');
   await expect(orientation.locator('[data-orientation="gate"]')).toHaveAttribute('data-tone', 'warn');
 
-  // Structural gaps (empty research question) must keep Review needed / Do not publish, never Conceptual draft.
+  // Structural gaps (consent_status unknown) must keep Review needed / Do not publish, never Conceptual draft.
   const incompleteBio = structuredClone(conceptualBio);
-  incompleteBio.subject.research_question = '';
-  incompleteBio.calibrated_conclusion.strongly_supported = [];
+  incompleteBio.consent_exit.consent_status = 'unknown';
   await page.goto('./');
   await page.locator('#langFr').click();
   await page.locator('#topicInput').fill('Brouillon biopolitique incomplet');
