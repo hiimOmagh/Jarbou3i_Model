@@ -8142,6 +8142,11 @@ function buildLosslessBiopoliticalReport(reportRenderer) {
     graphApi: BIO_GRAPH,
     scoreTone: pctTone,
     exportedAt: new Date(),
+    conceptualDraft: isBioConceptualReady(
+      analysis,
+      BIO.scores(analysis),
+      BIO.health(analysis, reportLang),
+    ),
   });
 }
 function renderExports() {

@@ -116,7 +116,20 @@ test('localized Biopolitics conceptual draft shows calm verdict only when struct
   await expect(orientation.locator('#resultsOrientationTitle')).toHaveText('Brouillon conceptuel — sans sources externes');
   await expect(orientation.locator('[data-orientation="gate"]')).toHaveAttribute('data-tone', 'warn');
 
-  // Structural gaps (consent_status unknown) must keep Review needed / Do not publish, never Conceptual draft.
+  // Exported Biopolitics HTML report matches the overview verdict.
+  await page.locator('#reviewNav [data-bio-review="exports"]').click();
+  const [bioDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#exportHtml').click(),
+  ]);
+  const bioStream = await bioDownload.createReadStream();
+  const bioHtmlChunks = [];
+  for await (const chunk of bioStream) bioHtmlChunks.push(chunk);
+  const bioHtml = Buffer.concat(bioHtmlChunks).toString('utf8');
+  expect(bioHtml).toContain('Brouillon conceptuel — sans sources externes');
+  expect(bioHtml).toContain('data-tone="warn"');
+
+  // Structural gaps (consent_status unknown) must keep Review needed, never Conceptual draft.
   const incompleteBio = structuredClone(conceptualBio);
   incompleteBio.consent_exit.consent_status = 'unknown';
   await page.goto('./');
@@ -132,5 +145,29 @@ test('localized Biopolitics conceptual draft shows calm verdict only when struct
   await openStep(page, 'answer');
   await page.locator('#jsonInput').fill(JSON.stringify(incompleteBio));
   await page.locator('#importBtn').click();
-  await expect(orientation.locator('#resultsOrientationTitle')).not.toHaveText('Brouillon conceptuel — sans sources externes');
+  await expect(orientation.locator('#resultsOrientationTitle')).toHaveText('Révision nécessaire');
+});
+
+test('Arabic Biopolitics conceptual draft shows localized verdict in overview and report', async ({ page }) => {
+  const bioAr = JSON.parse(fs.readFileSync('fixtures/sample-analysis-bio-ar.json', 'utf8').replaceAll('"E2"', '"E1"'));
+  await page.goto('./');
+  await page.locator('#topicInput').fill('مسودة مفاهيمية بالسياسة الحيوية');
+  await openStep(page, 'lens');
+  await page.locator('[data-lens="biopolitical"]').click();
+  await openStep(page, 'settings');
+  await page.locator('#evidenceAccess').selectOption('none');
+  await openStep(page, 'prompt');
+  await page.locator('#copyPromptBtn').click();
+  await openStep(page, 'answer');
+  const phAr = await page.evaluate(() => {
+    const raw = window.Jarbou3iBiopolitics.buildSchemaTemplate('ar', 'research', 'none');
+    return JSON.parse(raw.slice(raw.indexOf('{'))).evidence.items;
+  });
+  const conceptualAr = structuredClone(bioAr);
+  conceptualAr.evidence.items = phAr;
+  await page.locator('#jsonInput').fill(JSON.stringify(conceptualAr));
+  await page.locator('#importBtn').click();
+  const orientation = page.locator('#case-overview');
+  await expect(orientation.locator('#resultsOrientationTitle')).toHaveText('مسودة مفاهيمية — دون مصادر خارجية');
+  await expect(orientation.locator('[data-orientation="gate"]')).toHaveAttribute('data-tone', 'warn');
 });

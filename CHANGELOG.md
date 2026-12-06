@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews when an analysis is generated under `evidenceAccess = "none"` with placeholder/empty sources, preserving strict publication blocking until real sources and human verification exist.
+- Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
 - Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
 
 ### What you will notice

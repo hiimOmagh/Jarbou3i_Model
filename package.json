@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "description": "Jarbou3i Model: a trilingual dual-lens workbench with a preserved Strategic engine and a first-class Biopolitical Training Map v2.1 contract covering human functions, power systems, capture tests, distribution, evidence, agency, alternatives, and calibrated judgment.",
+  "description": "Jarbou3i Model: a trilingual dual-lens workbench for Strategic and Biopolitics analysis covering interests, actors, human functions, power systems, capture tests, distribution, evidence, agency, alternatives, and calibrated judgment.",
   "scripts": {
     "dev": "node scripts/static-server.mjs",
     "build:pages": "node scripts/build-pages-artifact.mjs",

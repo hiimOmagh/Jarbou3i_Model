@@ -22,7 +22,9 @@ Commits do not each receive a product version. Changes accumulate under `Unrelea
 
 ### Epoch reset (`0.1.0`)
 
-Starting at `0.1.0`, the product retires the experimental `2.1.0-alpha.*` prerelease sequence and restarts cleanly on SemVer `0.y.z` (`MAJOR.MINOR.PATCH`, prereleases `-rc.N`, annotated tags `vX.Y.Z` on `main` only). Analytical lenses use clean human-facing names (**Strategic** and **Biopolitics**) while the compatibility namespaces below remain frozen so all persisted IndexedDB workspaces and canonical bundles remain compatible.
+Starting at `0.1.0`, the product retires the experimental `2.1.0-alpha.*` prerelease sequence and restarts cleanly on SemVer `0.y.z` (`MAJOR.MINOR.PATCH`, with `-rc.N` preferred for release candidates alongside existing `-alpha.N`/`-beta.N` prerelease grammar, and annotated tags `vX.Y.Z` on `main` only). Analytical lenses use clean human-facing names (**Strategic** and **Biopolitics**) while the compatibility namespaces below remain frozen so all persisted IndexedDB workspaces and canonical bundles remain compatible.
+
+Historical pushed tags (`v2.1.0-alpha.45`, `v2.1.0-alpha.46`, `v2.1.0-alpha.57`, `v2.1.0-alpha.58`) remain immutable historical records in Git and are never deleted or rewritten. Because SemVer `0.1.0` intentionally sorts below `2.1.0-alpha.*` under `git tag --sort=-v:refname`, release tooling must resolve the current release from `package.json` on `main` or `git describe --tags --first-parent --match "v0.*" main` rather than lexicographic version-ref sorting across both epochs.
 
 ## Compatibility namespaces
 
