@@ -98,9 +98,6 @@ const COLORS = {
   results: "var(--p5)",
   feedback: "var(--p6)",
 };
-if (!BIO) throw new Error("Biopolitical analysis contract failed to load.");
-if (!BIO_INTEGRITY)
-  throw new Error("Biopolitical integrity gate failed to load.");
 let BIO_GRAPH = null;
 const REFERENCE_UI = window.Jarbou3iReferenceUi;
 if (!REFERENCE_UI) throw new Error("Named-reference interface failed to load.");
@@ -164,8 +161,6 @@ function loadBiopoliticalReportRenderer() {
 }
 const JSON_TOOLS = window.Jarbou3iJson;
 if (!JSON_TOOLS) throw new Error("Conservative JSON parser failed to load.");
-if (!CONTRACT_REPAIR)
-  throw new Error("Auditable contract-shape repair failed to load.");
 const AI_INTERCHANGE = window.Jarbou3iAiInterchange;
 if (!AI_INTERCHANGE)
   throw new Error("AI Interchange Contract v1 compiler failed to load.");
