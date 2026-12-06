@@ -20,6 +20,10 @@ MAJOR.MINOR.PATCH
 
 Commits do not each receive a product version. Changes accumulate under `Unreleased` until a release boundary is intentionally cut. A released tag is immutable: corrections require a new commit and version.
 
+### Epoch reset (`0.1.0`)
+
+Starting at `0.1.0`, the product retires the experimental `2.1.0-alpha.*` prerelease sequence and restarts cleanly on SemVer `0.y.z` (`MAJOR.MINOR.PATCH`, prereleases `-rc.N`, annotated tags `vX.Y.Z` on `main` only). Analytical lenses use clean human-facing names (**Strategic** and **Biopolitics**) while the compatibility namespaces below remain frozen so all persisted IndexedDB workspaces and canonical bundles remain compatible.
+
 ## Compatibility namespaces
 
 These identities are independent of the product release:

@@ -40,3 +40,37 @@ for (const access of ['none','web','provided']) test(`copied ${access} boundary 
   await page.locator('#improveCopy').click();
   expect(await page.evaluate(()=>window.__copies.at(-1))).toContain(access === 'provided' ? 'Source access for this task is set to: supplied sources only' : `Source access for this task is set to: ${access}.`);
 });
+
+test('conceptual draft boundary shows calm Conceptual draft verdict without claiming verified approval', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#langEn').click();
+  await page.locator('#topicInput').fill('Conceptual grid stability');
+  await openStep(page, 'settings');
+  await page.locator('#evidenceAccess').selectOption('none');
+  await openStep(page, 'prompt');
+  await page.locator('#copyPromptBtn').click();
+  await openStep(page, 'answer');
+  const conceptual = structuredClone(data);
+  conceptual.evidence.items = [
+    {
+      id: 'E1',
+      claim: 'Unsourced conceptual inference; not evidence',
+      basis: 'inference',
+      source_title: 'UNSOURCED MODEL SYNTHESIS — PLACEHOLDER',
+      source_url: '',
+      source_date: '',
+      source_type: 'none',
+      source_note: 'No external source access; publication-blocking placeholder',
+      evidence_strength: 1,
+      uncertainty: 'High: no external source was available to test this inference.',
+      counter_evidence: 'Not assessed without source access',
+      confidence: 'low',
+    },
+  ];
+  await page.locator('#jsonInput').fill(JSON.stringify(conceptual));
+  await page.locator('#importBtn').click();
+  const orientation = page.locator('#case-overview');
+  await expect(orientation).toBeVisible();
+  await expect(orientation.locator('#resultsOrientationTitle')).toHaveText('Conceptual draft — no external sources');
+  await expect(orientation.locator('[data-orientation="gate"]')).toHaveAttribute('data-tone', 'warn');
+});

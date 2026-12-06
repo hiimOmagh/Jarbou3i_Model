@@ -4246,6 +4246,17 @@ function modelMetricsFor(p, obj) {
   if (p === "results") return resultFacts(obj);
   return [];
 }
+function isConceptualDraftAnalysis(a = state.analysis) {
+  if (!a || answerBoundaries.get(a)?.access !== "none") return false;
+  const items = arr(a.evidence?.items);
+  return items.every(
+    (item) =>
+      !String(item?.source_url || "").trim() &&
+      (!items.length ||
+        /UNSOURCED MODEL SYNTHESIS/i.test(String(item?.source_title || "")) ||
+        item?.source_type === "none"),
+  );
+}
 function qualityGate(a = state.analysis) {
   const b = scoreBreakdown(a);
   const h = schemaHealth(a);
@@ -4261,6 +4272,27 @@ function qualityGate(a = state.analysis) {
         "L’analyse passe le contrôle de structure et une revue indépendante de ses preuves ; une relecture éditoriale finale reste nécessaire.",
       ),
       issues: [],
+    };
+  const sourceOnlyMsg = labelText(
+    "Add at least one source-grounded evidence record.",
+    "أضف سجل دليل واحدًا على الأقل مرتكزًا على مصدر.",
+    "Ajoutez au moins une fiche de preuve fondée sur une source.",
+  );
+  const nonSourceHard = hard.filter((item) => item !== sourceOnlyMsg);
+  if (!nonSourceHard.length && isConceptualDraftAnalysis(a))
+    return {
+      status: labelText(
+        "Conceptual draft — no external sources",
+        "مسودة مفاهيمية — دون مصادر خارجية",
+        "Brouillon conceptuel — sans sources externes",
+      ),
+      tone: "warn",
+      summary: labelText(
+        "Generated without external sources (conceptual mode). Exportable as a draft; supply and verify sources to unlock Verified publication.",
+        "أُنشئت دون مصادر خارجية (الوضع المفاهيمي). يمكن تصديرها كمسودة؛ وأضف المصادر وتحقق منها لاعتماد النشر الموثّق.",
+        "Générée sans sources externes (mode conceptuel). Exportable en brouillon ; ajoutez et vérifiez des sources pour débloquer la publication vérifiée.",
+      ),
+      issues: nonSourceHard,
     };
   if (!hard.length)
     return {
@@ -6693,6 +6725,16 @@ function bioRecordsHtml(records) {
 // The Bio gate's verdict, which the quality gate and the brief both give.
 function bioGateVerdict(a, scores, health) {
   if (health.publishable) return { status: t("publishReady"), tone: "ok" };
+  if (isConceptualDraftAnalysis(a) && BIO.reviewable(a, scores)) {
+    return {
+      status: labelText(
+        "Conceptual draft — no external sources",
+        "مسودة مفاهيمية — دون مصادر خارجية",
+        "Brouillon conceptuel — sans sources externes",
+      ),
+      tone: "warn",
+    };
+  }
   return BIO.reviewable(a, scores)
     ? { status: t("reviewNeeded"), tone: "warn" }
     : { status: t("doNotPublish"), tone: "crit" };
@@ -6707,6 +6749,13 @@ function bioGateHtml(a) {
 function bioGateSummary(a, scores, health) {
   const ready = health.publishable;
   const review = BIO.reviewable(a, scores);
+  if (!ready && isConceptualDraftAnalysis(a) && review) {
+    return labelText(
+      "Generated without external sources (conceptual mode). Exportable as a draft; supply and verify sources to unlock Verified publication.",
+      "أُنشئت دون مصادر خارجية (الوضع المفاهيمي). يمكن تصديرها كمسودة؛ وأضف المصادر وتحقق منها لاعتماد النشر الموثّق.",
+      "Générée sans sources externes (mode conceptuel). Exportable en brouillon ; ajoutez et vérifiez des sources pour débloquer la publication vérifiée.",
+    );
+  }
   return ready
     ? labelText(
         "The analysis passes the format, consistency, and evidence checks.",

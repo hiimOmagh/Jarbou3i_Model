@@ -2,6 +2,7 @@
 
 import { canonicalStringify, sha256, WorkspaceContractError } from "./canonical-json.js";
 export { canonicalStringify, sha256, WorkspaceContractError } from "./canonical-json.js";
+import { createResolutionLedger, verifyResolutionLedger } from "./resolution-ledger.js";
 
 export const WORKSPACE_FORMAT = "jarbou3i-local-workspace";
 export const WORKSPACE_FORMAT_VERSION = 3;
@@ -76,7 +77,6 @@ export async function createWorkspace({
   const payload = clone(analysis);
   const checksum = await sha256(payload, cryptoImpl);
   const { createReviewLedger } = await import("./review-ledger.js");
-  const { createResolutionLedger } = await import("./resolution-transaction.js");
   return {
     format: WORKSPACE_FORMAT,
     format_version: WORKSPACE_FORMAT_VERSION,
@@ -181,7 +181,6 @@ export async function verifyWorkspace(workspace, { cryptoImpl } = {}) {
   validateShape(workspace);
   const { verifyReviewLedger } = await import("./review-ledger.js");
   await verifyReviewLedger(workspace.review_ledger, { cryptoImpl });
-  const { verifyResolutionLedger } = await import("./resolution-transaction.js");
   await verifyResolutionLedger(workspace.resolution_ledger, { workspace, cryptoImpl });
   for (const event of workspace.review_ledger.events) {
     if (event.workspace_id !== workspace.workspace_id) {
@@ -232,7 +231,6 @@ export async function migrateWorkspace(input, options = {}) {
     migrated.review_ledger = createReviewLedger({
       clock: () => input.metadata?.updated_at || input.metadata?.created_at || new Date().toISOString(),
     });
-    const { createResolutionLedger } = await import("./resolution-transaction.js");
     migrated.resolution_ledger = createResolutionLedger({
       clock: () => input.metadata?.updated_at || input.metadata?.created_at || new Date().toISOString(),
     });
@@ -241,7 +239,6 @@ export async function migrateWorkspace(input, options = {}) {
   if (input.format === WORKSPACE_FORMAT && input.format_version === 2) {
     const migrated = clone(input);
     migrated.format_version = WORKSPACE_FORMAT_VERSION;
-    const { createResolutionLedger } = await import("./resolution-transaction.js");
     migrated.resolution_ledger = createResolutionLedger({
       clock: () => input.metadata?.updated_at || input.metadata?.created_at || new Date().toISOString(),
     });

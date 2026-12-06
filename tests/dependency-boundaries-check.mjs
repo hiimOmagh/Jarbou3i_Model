@@ -96,7 +96,7 @@ function cycles(edges) {
   }
   return groups.sort();
 }
-// Recorded at cfce6b77df629f47783bdd96077e4320f93088ff; never regenerate in a gate run.
+// Recorded cycle-free baseline (resolution-ledger extraction broke the workspace-contract <-> resolution-transaction SCC).
 const baseline = {
   "edges": [
     "src/app.js -> src/ai-interchange.js",
@@ -163,7 +163,9 @@ const baseline = {
     "src/core/research-dossier.js -> src/core/evidence-intelligence.js",
     "src/core/research-dossier.js -> src/core/workspace-contract.js",
     "src/core/research-dossier.js -> src/core/workspace-storage.js",
+    "src/core/resolution-ledger.js -> src/core/canonical-json.js",
     "src/core/resolution-transaction.js -> src/core/canonical-json.js",
+    "src/core/resolution-transaction.js -> src/core/resolution-ledger.js",
     "src/core/resolution-transaction.js -> src/core/workspace-contract.js",
     "src/core/results-inspection.js -> src/core/evidence-intelligence.js",
     "src/core/results-inspection.js -> src/core/evidence-review-plan.js",
@@ -174,7 +176,7 @@ const baseline = {
     "src/core/revision-history.js -> src/core/workspace-contract.js",
     "src/core/source-relations.js -> src/core/evidence-intelligence.js",
     "src/core/workspace-contract.js -> src/core/canonical-json.js",
-    "src/core/workspace-contract.js -> src/core/resolution-transaction.js",
+    "src/core/workspace-contract.js -> src/core/resolution-ledger.js",
     "src/core/workspace-contract.js -> src/core/review-ledger.js",
     "src/core/workspace-storage.js -> src/core/workspace-contract.js",
     "src/features/application-shell.js -> src/core/shell-navigation.js",
@@ -312,7 +314,6 @@ const baseline = {
     "src/app.js -> src/biopolitics-graph.js",
     "src/app.js -> src/core/source-file-text.js",
     "src/app.js -> src/features/source-file-reader.js",
-    "src/core/workspace-contract.js -> src/core/resolution-transaction.js",
     "src/core/workspace-contract.js -> src/core/review-ledger.js"
   ]
 };
