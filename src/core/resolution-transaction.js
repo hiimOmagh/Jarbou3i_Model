@@ -1,13 +1,10 @@
 /* Commit-grade resolution transactions for immutable canonical revisions. */
 
-import { canonicalStringify, sha256, WorkspaceContractError } from "./canonical-json.js";
+import { sha256, WorkspaceContractError } from "./canonical-json.js";
 import {
   canonicalDiff,
   CANONICAL_DIFF_FORMAT,
   CANONICAL_DIFF_VERSION,
-  createResolutionLedger,
-  RESOLUTION_LEDGER_FORMAT,
-  RESOLUTION_LEDGER_VERSION,
   reviewerSnapshot,
   timestamp,
   validateRestoreTransaction,
@@ -32,7 +29,6 @@ export const RESOLUTION_PROPOSAL_VERSION = 1;
 
 const clone = (value) => structuredClone(value);
 const clean = (value) => String(value ?? "").trim();
-const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 function fail(code, message, details = {}) {
   throw new WorkspaceContractError(code, message, details);
