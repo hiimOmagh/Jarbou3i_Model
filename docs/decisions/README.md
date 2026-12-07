@@ -15,8 +15,8 @@ superseded, but its history is not rewritten.
 | [ADR-0008](0008-lossless-report-payload.md) | Accepted | Embed the normalized analysis JSON in reports |
 | [ADR-0009](0009-canonical-json-leaf.md) | Accepted | Share canonical JSON through a leaf module |
 | [ADR-0010](0010-case-archive.md) | Proposed | A unified case archive preserves separate authorities |
-| [ADR-0011](0011-dependency-migration-gate.md) | Proposed | Bound dependency migration with an executable baseline |
-| [ADR-0012](0012-mvp-v010-modernisation.md) | Accepted | Reset product SemVer to 0.1.0, break workspace/resolution cycle, and align conceptual-mode gate |
+| [ADR-0011](0011-dependency-migration-gate.md) | Accepted | Dependency boundary gate and strangler migration guard |
+| [ADR-0012](0012-mvp-v010-modernisation.md) | Accepted | MVP v0.1.0 modernisation, SemVer reset, 3-step workbench rebuild, and cycle elimination |
 
 `Proposed` means the decision is part of an unmerged implementation package.
 After the package is accepted, the status becomes `Accepted` in a dedicated

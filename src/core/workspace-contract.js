@@ -55,7 +55,7 @@ function resolveIdentity(analysis, manifest = {}) {
     lens_id: lensId,
     contract_id: contractId,
     schema_version: schemaVersion,
-    language: String(analysis.language || ""),
+    language: String(analysis.language || manifest.language || ""),
     analysis_id: String(analysis.analysis_id || analysis.analysisId || ""),
   });
 }
@@ -210,6 +210,7 @@ export async function verifyWorkspace(workspace, { cryptoImpl } = {}) {
     id: workspace.analysis_identity.lens_id,
     contractId: workspace.analysis_identity.contract_id,
     schemaVersion: workspace.analysis_identity.schema_version,
+    language: workspace.analysis_identity.language,
   });
   for (const key of ["lens_id", "contract_id", "schema_version", "language", "analysis_id"]) {
     if (String(identity[key]) !== String(workspace.analysis_identity[key] || "")) {

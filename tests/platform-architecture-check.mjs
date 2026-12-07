@@ -119,20 +119,19 @@ for (const token of [
   "createStrategicLensAdapter",
   "createBiopoliticalLensAdapter",
   "activeLensAdapter().createSample",
-  "activeLensAdapter().renderEngineNav()",
-  "activeLensAdapter().renderReview()",
-  "PLATFORM_RENDERER.renderAll()",
+  "PLATFORM.renderer.renderAll()",
   "Jarbou3iPlatformDiagnostics",
   '"boot.initialize"',
 ]) {
   assert(app.includes(token), `runtime is not routed through the platform contract: ${token}`);
 }
 for (const token of [
-  "createApplicationShell",
-  "APPLICATION_SHELL.render()",
-  "APPLICATION_SHELL.bind()",
+  "renderPhaseAsk",
+  "renderPhaseExplore",
+  "renderPhaseExport",
+  "createDialogsController",
 ]) {
-  assert(app.includes(token), `entry-point feature composition is missing: ${token}`);
+  assert(app.includes(token), `entry-point v11 feature composition is missing: ${token}`);
 }
 for (const token of [
   "createShellPreferences",
@@ -149,16 +148,17 @@ for (const file of [
   "src/core/render-regions.js",
   "src/core/performance.js",
   "src/core/platform-runtime.js",
-  "src/features/application-shell.js",
+  "src/features/phase-ask.js",
+  "src/features/phase-explore.js",
+  "src/features/phase-export.js",
+  "src/features/mvp-dialogs.js",
 ]) {
-  assert(fs.existsSync(file), `shared platform service is missing: ${file}`);
+  assert(fs.existsSync(file), `shared platform service or feature module is missing: ${file}`);
 }
 for (const token of [
-  "Jarbou3iPlatformDiagnostics?.inspect()",
+  "Jarbou3iPlatformDiagnostics",
   "render.shell",
-  "render.workflow",
-  "render.engine",
-  "render.review",
+  "render.phase",
 ]) {
   assert(smoke.includes(token), `browser runtime contract is missing: ${token}`);
 }

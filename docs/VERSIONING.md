@@ -4,7 +4,7 @@
 
 `package.json` is the declared product-version authority during development. The matching annotated Git tag is the immutable identity of an accepted release.
 
-Product versions use Semantic Versioning with prerelease identifiers:
+The product epoch resets cleanly to SemVer 2.0.0 starting at `0.1.0` (experimental `2.1.0-alpha.*` prerelease tags are retired historical records). Product versions use Semantic Versioning 2.0.0:
 
 ```text
 MAJOR.MINOR.PATCH-alpha.N

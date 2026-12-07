@@ -19,17 +19,7 @@ function inventory(sources) {
       edges.push(`${file} -> ${target}`);
       if (kind === 'dynamic') loaders.push(`${file} -> ${target}`);
     }
-    function dynamic(argument, scope) {
-      if (argument?.type === 'StringLiteral') return argument.value;
-      if (file !== 'src/app.js' || argument?.type !== 'Identifier') return null;
-      const binding = scope.getBinding(argument.name);
-      const init = binding?.constant && binding.path.node.init;
-      if (init?.type !== 'ConditionalExpression' || init.test.type !== 'BinaryExpression' || init.test.operator !== '===' || init.test.left.name !== 'attempt' || init.test.right.value !== 1) return null;
-      const base = init.consequent.value;
-      const retry = init.alternate;
-      if (!['./biopolitics-graph.js', './biopolitical-report.js'].includes(base) || retry.type !== 'TemplateLiteral' || retry.expressions.length !== 1 || retry.expressions[0].name !== 'attempt' || retry.quasis[0].value.raw !== base + '?retry=' || retry.quasis[1].value.raw !== '') return null;
-      return base;
-    }
+    const dynamic = (argument) => argument?.type === 'StringLiteral' ? argument.value : null;
     const globalAliases = new Set();
     traverse(ast, { CallExpression(p) {
       const fn = p.node.callee;
@@ -46,10 +36,10 @@ function inventory(sources) {
       ImportDeclaration(p) { edge(p.node.source.value, 'static'); },
       ExportNamedDeclaration(p) { if (p.node.source) edge(p.node.source.value, 'static'); },
       ExportAllDeclaration(p) { edge(p.node.source.value, 'static'); },
-      ImportExpression(p) { edge(dynamic(p.node.source, p.scope), 'dynamic'); },
+      ImportExpression(p) { edge(dynamic(p.node.source), 'dynamic'); },
       'CallExpression|NewExpression'(p) {
         const c = p.node.callee;
-        if (c.type === 'Import') edge(dynamic(p.node.arguments[0], p.scope), 'dynamic');
+        if (c.type === 'Import') edge(dynamic(p.node.arguments[0]), 'dynamic');
         if ((c.type === 'Identifier' && ['require', 'eval', 'Function', 'importScripts', 'Worker', 'SharedWorker'].includes(c.name)) ||
             (['MemberExpression', 'OptionalMemberExpression'].includes(c.type) && ['require', 'eval', 'Function', 'importScripts', 'Worker', 'SharedWorker'].includes(c.property.name ?? c.property.value))) {
           throw Error(`unknown dynamic loader: ${file}`);
@@ -96,59 +86,28 @@ function cycles(edges) {
   }
   return groups.sort();
 }
-// Recorded cycle-free baseline (resolution-ledger extraction broke the workspace-contract <-> resolution-transaction SCC); never regenerate in a gate run.
+// Recorded for v0.1.0 zero-cycle architecture (0 SCCs across src/); never regenerate in a gate run.
 const baseline = {
   "edges": [
-    "src/app.js -> src/ai-interchange.js",
-    "src/app.js -> src/biopolitical-report.js",
-    "src/app.js -> src/biopolitics-graph.js",
-    "src/app.js -> src/biopolitics-integrity.js",
-    "src/app.js -> src/biopolitics-sample-i18n.js",
-    "src/app.js -> src/biopolitics-schema-validator.js",
-    "src/app.js -> src/biopolitics.js",
-    "src/app.js -> src/contract-repair.js",
-    "src/app.js -> src/core/canonical-editor.js",
-    "src/app.js -> src/core/evidence-intelligence.js",
+    "src/app.js -> src/core/mvp-parser.js",
+    "src/app.js -> src/core/mvp-prompts.js",
     "src/app.js -> src/core/platform-runtime.js",
-    "src/app.js -> src/core/promotion.js",
-    "src/app.js -> src/core/provenance.js",
-    "src/app.js -> src/core/recovery-journal.js",
-    "src/app.js -> src/core/relationship-intelligence.js",
-    "src/app.js -> src/core/research-dossier.js",
-    "src/app.js -> src/core/resolution-transaction.js",
-    "src/app.js -> src/core/results-explanation.js",
-    "src/app.js -> src/core/results-inspection.js",
-    "src/app.js -> src/core/results-orientation.js",
-    "src/app.js -> src/core/review-ledger.js",
-    "src/app.js -> src/core/revision-history.js",
-    "src/app.js -> src/core/shell-preferences.js",
-    "src/app.js -> src/core/short-text.js",
-    "src/app.js -> src/core/source-file-text.js",
-    "src/app.js -> src/core/source-prompt-budget.js",
-    "src/app.js -> src/core/source-relations.js",
-    "src/app.js -> src/core/storage-health.js",
-    "src/app.js -> src/core/workspace-contract.js",
-    "src/app.js -> src/core/workspace-storage.js",
-    "src/app.js -> src/features/application-shell.js",
-    "src/app.js -> src/features/command-palette.js",
-    "src/app.js -> src/features/example-ride.js",
-    "src/app.js -> src/features/first-ride.js",
-    "src/app.js -> src/features/guided-flow.js",
-    "src/app.js -> src/features/source-file-reader.js",
-    "src/app.js -> src/json-parser.js",
+    "src/app.js -> src/features/mvp-dialogs.js",
+    "src/app.js -> src/features/phase-ask.js",
+    "src/app.js -> src/features/phase-explore.js",
+    "src/app.js -> src/features/phase-export.js",
+    "src/app.js -> src/features/topic-starters.js",
     "src/app.js -> src/lenses/biopolitical/adapter.js",
     "src/app.js -> src/lenses/strategic/adapter.js",
     "src/app.js -> src/locales/ar.js",
     "src/app.js -> src/locales/en.js",
     "src/app.js -> src/locales/fr.js",
-    "src/app.js -> src/reference-ui.js",
-    "src/app.js -> src/report-theme.js",
-    "src/app.js -> src/strategic-integrity.js",
-    "src/app.js -> src/strategic-schema-validator.js",
     "src/core/canonical-editor.js -> src/core/workspace-contract.js",
     "src/core/case-archive.js -> src/core/canonical-json.js",
     "src/core/case-archive.js -> src/core/research-dossier.js",
     "src/core/case-archive.js -> src/core/workspace-contract.js",
+    "src/core/mvp-parser.js -> src/biopolitics-schema-validator.js",
+    "src/core/mvp-parser.js -> src/strategic-schema-validator.js",
     "src/core/platform-runtime.js -> src/core/lens-registry.js",
     "src/core/platform-runtime.js -> src/core/localization.js",
     "src/core/platform-runtime.js -> src/core/performance.js",
@@ -181,7 +140,26 @@ const baseline = {
     "src/core/workspace-storage.js -> src/core/workspace-contract.js",
     "src/features/application-shell.js -> src/core/shell-navigation.js",
     "src/features/application-shell.js -> src/core/shell-preferences.js",
+    "src/features/mvp-dialogs.js -> src/core/mvp-export.js",
+    "src/features/mvp-dialogs.js -> src/core/mvp-gate.js",
+    "src/features/mvp-dialogs.js -> src/core/mvp-parser.js",
+    "src/features/mvp-dialogs.js -> src/core/mvp-prompts.js",
+    "src/features/mvp-dialogs.js -> src/features/topic-starters.js",
+    "src/features/phase-ask.js -> src/core/mvp-export.js",
+    "src/features/phase-ask.js -> src/core/mvp-parser.js",
+    "src/features/phase-ask.js -> src/core/mvp-prompts.js",
+    "src/features/phase-ask.js -> src/features/topic-starters.js",
+    "src/features/phase-explore.js -> src/core/mvp-export.js",
+    "src/features/phase-explore.js -> src/core/mvp-gate.js",
+    "src/features/phase-explore.js -> src/features/svg-connections.js",
+    "src/features/phase-explore.js -> src/features/topic-starters.js",
+    "src/features/phase-export.js -> src/core/mvp-export.js",
+    "src/features/phase-export.js -> src/core/mvp-gate.js",
+    "src/features/phase-export.js -> src/features/phase-explore.js",
+    "src/features/phase-export.js -> src/features/topic-starters.js",
     "src/features/source-file-reader.js -> src/core/source-file-text.js",
+    "src/features/svg-connections.js -> src/core/mvp-export.js",
+    "src/features/topic-starters.js -> src/core/mvp-parser.js",
     "src/lenses/biopolitical/adapter.js -> src/core/lens-registry.js",
     "src/lenses/strategic/adapter.js -> src/core/lens-registry.js"
   ],
@@ -190,46 +168,17 @@ const baseline = {
     "src/ai-interchange.js: root.Jarbou3iAiInterchange",
     "src/ai-interchange.js: root.Jarbou3iBiopolitics",
     "src/ai-interchange.js: window",
-    "src/app.js: document",
     "src/app.js: document.activeElement",
     "src/app.js: document.addEventListener",
-    "src/app.js: document.body",
-    "src/app.js: document.createElement",
     "src/app.js: document.documentElement",
-    "src/app.js: document.execCommand",
     "src/app.js: document.getElementById",
     "src/app.js: document.querySelector",
     "src/app.js: document.querySelectorAll",
     "src/app.js: document.title",
-    "src/app.js: globalThis.crypto",
-    "src/app.js: globalThis.navigator",
+    "src/app.js: globalThis.Jarbou3iPlatformDiagnostics",
     "src/app.js: navigator.clipboard",
-    "src/app.js: navigator.locks",
-    "src/app.js: navigator.onLine",
-    "src/app.js: performance.now",
-    "src/app.js: sessionStorage.getItem",
-    "src/app.js: sessionStorage.setItem",
-    "src/app.js: window",
-    "src/app.js: window.Jarbou3iAiInterchange",
-    "src/app.js: window.Jarbou3iBiopoliticalReport",
-    "src/app.js: window.Jarbou3iBiopolitics",
-    "src/app.js: window.Jarbou3iBiopoliticsGraph",
-    "src/app.js: window.Jarbou3iBiopoliticsIntegrity",
-    "src/app.js: window.Jarbou3iCapabilityLoads",
-    "src/app.js: window.Jarbou3iContractRepair",
-    "src/app.js: window.Jarbou3iJson",
-    "src/app.js: window.Jarbou3iProvenance",
-    "src/app.js: window.Jarbou3iReferenceUi",
-    "src/app.js: window.Jarbou3iReportTheme",
-    "src/app.js: window.addEventListener",
-    "src/app.js: window.confirm",
-    "src/app.js: window.innerHeight",
-    "src/app.js: window.isSecureContext",
+    "src/app.js: window.sessionStorage",
     "src/app.js: window.localStorage",
-    "src/app.js: window.matchMedia",
-    "src/app.js: window.scrollBy",
-    "src/app.js: window.scrollTo",
-    "src/app.js: window.scrollY",
     "src/biopolitical-report.js: root.Jarbou3iBiopoliticalReport",
     "src/biopolitical-report.js: root.Jarbou3iReportTheme",
     "src/biopolitical-report.js: window",
@@ -283,6 +232,14 @@ const baseline = {
     "src/features/application-shell.js: globalThis.requestAnimationFrame",
     "src/features/application-shell.js: window.addEventListener",
     "src/features/application-shell.js: window.scrollY",
+    "src/features/mvp-dialogs.js: document.activeElement",
+    "src/features/mvp-dialogs.js: document.contains",
+    "src/features/phase-ask.js: document.querySelector",
+    "src/features/phase-ask.js: document.querySelectorAll",
+    "src/features/phase-explore.js: document.querySelectorAll",
+    "src/features/phase-export.js: document.body",
+    "src/features/phase-export.js: document.createElement",
+    "src/features/phase-export.js: window.print",
     "src/features/source-file-reader.js: globalThis.FileReader",
     "src/json-parser.js: globalThis",
     "src/json-parser.js: root.Jarbou3iJson",
@@ -310,10 +267,6 @@ const baseline = {
     "src/ui/controls.js: document.activeElement"
   ],
   "loaders": [
-    "src/app.js -> src/biopolitical-report.js",
-    "src/app.js -> src/biopolitics-graph.js",
-    "src/app.js -> src/core/source-file-text.js",
-    "src/app.js -> src/features/source-file-reader.js",
     "src/core/workspace-contract.js -> src/core/review-ledger.js"
   ]
 };

@@ -2,21 +2,30 @@
 
 ## [Unreleased]
 
-### Changed
+### Added
+- Rebuilt the production workbench UI around the validated `v11` / `0.1.0` 3-step Transit experience (`1. Ask -> 2. Explore -> 3. Export`) with AR (RTL default), EN, and FR parity and Daylight / Midnight Enamel themes.
+- Phase 1 landing with 1-click **Topic Starters**, `"Or explore a finished example first"` CTA, sticky Jarbou3i Mascot Guide rail, collapsible More Options (`context`, `analysisLang`, `depth`, `sourceAccess`), concise 1-pass fenced JSON prompt builder, and tolerant JSON/truncation import with a short continue prompt.
+- Phase 2 **At-a-Glance** brief (`Core finding`, `Who wants what & how`, `What would change the conclusion`), calm **Conceptual analysis** status (`SOURCE_MODE=none`), Transit Model Map (horizontal 6-station Strategic line, 9-station vertical spine for Biopolitics and mobile), `Case file` filterable records, RTL-aware SVG `Connections` graph with gap filter, and `Evidence & notes` with non-auto-verifying 1-pass repair proposals and `"Keep as unsourced claim"` safe exit.
+- Phase 3 human review sign-off and local exports (Full Working Draft / Conceptual HTML, Verified Report HTML, Canonical JSON, Workbench JSON, workspace bundle, and Print).
+- Native `<dialog>` + `inert` overlays for the Record/Evidence Inspector side sheet, 1-Pass Repair dialog, and MVP Council & Roadmap (`0.1.0`) dialog.
+- Extracted `src/core/resolution-ledger.js` to eliminate the last `src/core/` circular dependency (`0` SCCs across `src/`).
+- Recorded validated decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
 
-- Reset product SemVer to `0.1.0` (retiring the experimental `2.1.0-alpha.*` line) while preserving frozen canonical schema (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`) and workspace (`format_version: 3`, `jarbou3i-workspace-bundle@1`) contracts.
-- Updated human-facing model titles to **Strategic** and **Biopolitics** across application metadata and documentation, and recorded validated `v11` MVP & architecture decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
-- Extracted `src/core/resolution-ledger.js` from `src/core/resolution-transaction.js` so `src/core/workspace-contract.js` no longer forms a cyclic dependency with `resolution-transaction.js` (`0` module cycles across `src/`).
+### Changed
+- Reset declared product SemVer to `0.1.0` across `package.json`, `package-lock.json`, `index.html`, `README.md`, `docs/VERSIONING.md`, `docs/capability-authority-map.md`, and `docs/product-ui-execution-plan.md`, while preserving frozen internal contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`).
+- Adopted conventional human-facing model naming (**Strategic** & **Biopolitics**) across AR/EN/FR.
+- Decomposed the 10.9k-line `src/app.js` monolith into focused ES modules (`src/features/*`, `src/core/*`).
+
+### Removed
+- Cut the competing 4-step rail, First-Ride wizard, `Ctrl+K` command palette, legacy `.j-modal-back` overlays, and workspace/revision/editor modals from the MVP analyst chrome per owner validation (`a98`).
+- Removed the case promotion, paired full workspace/dossier backup, and storage-health interfaces and their translations. Workspace bundles now provide portable backups of individual analyses.
 
 ### Fixed
 
+- Restore the selected workspace before enabling the workbench controls. Local evidence review, notes, and sign-off survive reloads. Importing a workspace bundle resets evidence verification and sign-off.
+- Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
 - Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
-- Promotion recovery receipts bind case identity, revision and full content checksum. A per-case cap of 100 unique verified receipts preserves pending recovery and excludes other-case, invalid, legacy-ambiguous and duplicate receipts from the count. AR/EN/FR messages explain how to unblock promotion; legacy text hashes with missing pointers require manual repair.
-
-### What you will notice
-
-- Choices, examples, list rows and command options now shrink very slightly while pressed, so a tap visibly registers.
-- The README now tells users of the old GitHub Pages address how to export their workspace bundle and import it on https://jarbou3i-model.pages.dev/ (English, Arabic, French). Saved work is tied to the website address and does not move by itself.
+- Confirm example replacement in a localized dialog. Starting your own question clears the workspace selection saved for the next reload.
 
 ## v2.1.0-alpha.58
 
@@ -26,7 +35,7 @@ Changes since v2.1.0-alpha.57.
 
 - The built-in Biopolitical sample now says in the app and in its export that it is an illustrative example with no evidence behind it (English, Arabic, French).
 - Check results now say that the app's checks passed and editorial approval is still pending, instead of "Publish-ready". The welcome line no longer promises a publication verdict.
-- Exported reports show each authored relationship with its endpoints and relation. The Strategic report shows strength when present and includes a JSON disclosure of the full analysis. The Biopolitical report names this group "explicit relationships" instead of "causal connections" and shows confidence and mechanism when present.
+- Exported reports show each authored relationship with its endpoints, relation and confidence. The Strategic export carries a JSON disclosure of those relationships. The Biopolitical report names this group "explicit relationships" instead of "causal connections".
 - The Biopolitical timeline keeps the original evidence index in its source path.
 - French analysis prompts use "vous" throughout.
 - Printing hides the app header and workspace bar, and the duplicate "Workspace navigation" landmark is gone.

@@ -89,29 +89,24 @@ for (const file of fs.readdirSync("tests", { recursive: true }).filter((name) =>
 
 const core = pkg.scripts?.["test:browser:core"] || "";
 for (const spec of [
-  "tests/results-workspace.spec.js",
-  "tests/workspace-foundation.spec.js",
-  "tests/canonical-editor.spec.js",
-  "tests/ai-interchange-reliability.spec.js",
-  "tests/results-explanation.spec.js",
-  "tests/results-inspection.spec.js",
-  "tests/evidence-intelligence.spec.js",
-  "tests/a11y.spec.js",
   "tests/smoke.spec.js",
+  "tests/mvp-workbench.spec.js",
+  "tests/a11y.spec.js",
+  "tests/a11y-axe.spec.js",
   "tests/rtl-mobile.spec.js",
-  "tests/export-contract.spec.js",
-  "tests/export-completeness.spec.js",
-  "tests/import-validation.spec.js",
-  "tests/sample-language-contract.spec.js",
-  "tests/release-audit-matrix.spec.js",
-  "tests/ui-kernel.spec.js",
-  "tests/command-palette.spec.js",
-  "tests/guided-flow.spec.js",
-  "tests/case-file.spec.js",
-  "tests/work-panel.spec.js",
   "tests/reflow-audit.spec.js",
-  "tests/research-dossier.spec.js",
-  "tests/case-framing.spec.js",
+  "tests/dialog-inert.spec.js",
+  "tests/dialog-entry-focus.spec.js",
+  "tests/skip-navigation.spec.js",
+  "tests/ui-kernel.spec.js",
+  "tests/export-contract.spec.js",
+  "tests/import-validation.spec.js",
+  "tests/connections-view.spec.js",
+  "tests/first-visit-language.spec.js",
+  "tests/answer-boundary.spec.js",
+  "tests/ai-interchange-reliability.spec.js",
+  "tests/review-ledger.spec.js",
+  "tests/revision-history.spec.js",
 ]) {
   if (!core.includes(spec)) fail(`browser core is missing ${spec}`);
 }
@@ -125,7 +120,7 @@ const visualAudit = pkg.scripts?.["test:browser:visual-audit"] || "";
 for (const token of ["tests/visual-audit-evidence.spec.js", "--project=chromium", "--workers=1", "npm run test:evidence:visual-audit"]) {
   if (!visualAudit.includes(token)) fail(`visual audit script is missing ${token}`);
 }
-if (pkg.scripts?.["test:browser:audit"] !== "node scripts/run-playwright.mjs tests/release-audit-matrix.spec.js") {
+if (pkg.scripts?.["test:browser:audit"] !== "node scripts/run-playwright.mjs tests/mvp-workbench.spec.js tests/reflow-audit.spec.js") {
   fail("dedicated browser audit script is missing");
 }
 const hosted = pkg.scripts?.["test:browser:hosted"] || "";

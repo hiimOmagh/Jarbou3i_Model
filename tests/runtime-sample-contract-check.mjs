@@ -3,28 +3,25 @@ import fs from "node:fs";
 
 await import("../src/strategic-schema-validator.js");
 const { validateStrategicAnalysis } = await import("../src/strategic-integrity.js");
-const source = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
-const start = source.indexOf("function sampleStrategicAnalysis");
-assert(start >= 0, "runtime Strategic sample factory is missing");
-const brace = source.indexOf("{", start);
-let depth = 0;
-let end = -1;
-for (let index = brace; index < source.length; index += 1) {
-  if (source[index] === "{") depth += 1;
-  if (source[index] === "}" && --depth === 0) { end = index + 1; break; }
-}
-assert(end > brace, "runtime Strategic sample factory could not be isolated");
-const state = { lang: "en", promptMode: "simple" };
-const normalizeAnalysis = (value) => value;
-const factory = eval(`(${source.slice(start, end)})`);
+const { cloneSample } = await import("../src/features/topic-starters.js");
+const { LAYER_META } = await import("../src/core/mvp-parser.js");
 
 for (const language of ["ar", "en", "fr"]) {
-  const sample = factory(language, "simple");
-  const result = validateStrategicAnalysis(sample);
-  assert.equal(result.ok, true, `${language} runtime sample failed: ${JSON.stringify(result.errors)}`);
-  assert.equal(result.analysis.language, language, `${language} runtime sample changed language`);
-  assert.equal(result.analysis.analysis_lens, "strategic", `${language} runtime sample changed lens`);
+  const fixture = JSON.parse(fs.readFileSync(new URL(`../fixtures/sample-analysis-${language}.json`, import.meta.url), "utf8"));
+  const result = validateStrategicAnalysis(fixture);
+  assert.equal(result.ok, true, `${language} canonical fixture failed: ${JSON.stringify(result.errors)}`);
+  assert.equal(result.analysis.language, language, `${language} canonical fixture changed language`);
+  assert.equal(result.analysis.analysis_lens, "strategic", `${language} canonical fixture changed lens`);
+
+  const strategicSample = cloneSample("strategic", language);
+  assert.equal(strategicSample.analysis_lens, "strategic", `${language} Strategic starter changed lens`);
+  assert.equal(strategicSample.language, language, `${language} Strategic starter changed language`);
+  assert.equal(strategicSample.layers.length, LAYER_META.strategic.length, `${language} Strategic starter lost 6-station identity`);
+
+  const bioSample = cloneSample("biopolitical", language);
+  assert.equal(bioSample.analysis_lens, "biopolitical", `${language} Biopolitics starter changed lens`);
+  assert.equal(bioSample.language, language, `${language} Biopolitics starter changed language`);
+  assert.equal(bioSample.layers.length, LAYER_META.biopolitical.length, `${language} Biopolitics starter lost 9-station identity`);
 }
 
-assert(/loadSampleBtn[\s\S]{0,2400}showOperationFailure\(error, "load_sample"/.test(source), "sample loading lacks an actionable failure boundary");
-console.log("Runtime Strategic samples validate in AR/EN/FR and sample failures remain diagnosable.");
+console.log("Runtime Strategic and Biopolitics samples validate in AR/EN/FR.");

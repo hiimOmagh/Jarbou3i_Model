@@ -1,15 +1,9 @@
-# Jarbou3i Model — Dual-Lens Analysis Workbench
+# Jarbou3i Model — Strategic & Biopolitics Workbench
 
-Version `0.1.0` is a local-first browser workbench for producing,
-challenging, revising, and publishing evidence-traceable analysis with an
-external AI assistant. It generates the prompt, imports the assistant's JSON
-answer, recovers what it safely can, shows what is missing, and keeps
-publication blocked until the evidence supports it.
+Version `0.1.0` is a local-first browser workbench for breaking down complex topics with your own AI assistant and visibly separating AI claims from verified evidence. It writes a focused prompt, imports messy or truncated replies locally, and keeps verified publication gated until sources are checked by a human.
 
 - **Strategic** (`strategic-analysis-v1@1.1.0`): Interests → Actors → Tools → Narrative → Results → Feedback.
-- **Biopolitics** (`biopolitical-training-map-v2@2.1.0`): an evidence-calibrated protocol for tracing
-  how human functions, institutions, infrastructures, classifications, and
-  meanings become governed.
+- **Biopolitics** (`biopolitical-training-map-v2@2.1.0`): an evidence-calibrated 9-station protocol tracing how institutions, classifications, and infrastructures govern human functions and distribute costs.
 
 The interface is available in Arabic, English, and French, in light and dark
 themes, on desktop, tablet, and phone.
@@ -21,9 +15,9 @@ Your saved work stays in your browser, tied to the website address. It will not 
 1. Open the old address: <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
 2. Open Local workspaces and choose "Export workspace bundle".
 3. Open the new address: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
-4. Open Local workspaces and choose "Import workspace bundle".
+4. In Ask, paste the contents of the downloaded bundle into the import field and select Import.
 
-Nothing is lost if you export before the old address stops working.
+After importing, check the source links again and sign off before downloading a Verified Report.
 
 <details dir="rtl" lang="ar"><summary>العربية</summary>
 
@@ -32,9 +26,9 @@ Nothing is lost if you export before the old address stops working.
 1. افتح العنوان القديم: <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
 2. افتح «مساحات العمل المحلية» واختر «تصدير حزمة مساحة العمل».
 3. افتح العنوان الجديد: <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
-4. افتح «مساحات العمل المحلية» واختر «استيراد حزمة مساحة عمل».
+4. في خطوة «اسأل»، ألصق محتوى ملف الحزمة في حقل الاستيراد ثم اختر «استيراد».
 
-لن تفقد شيئًا إذا صدّرت قبل أن يتوقف العنوان القديم.
+بعد الاستيراد، تحقّق من روابط المصادر مجددًا واعتمد التحليل قبل تنزيل التقرير المعتمد.
 
 </details>
 
@@ -45,9 +39,9 @@ Nothing is lost if you export before the old address stops working.
 1. Ouvrez l’ancienne adresse : <bdi dir="ltr">https://hiimomagh.github.io/Jarbou3i_Model/</bdi>
 2. Ouvrez « Espaces de travail locaux » et choisissez « Exporter le paquet de l’espace ».
 3. Ouvrez la nouvelle adresse : <bdi dir="ltr">https://jarbou3i-model.pages.dev/</bdi>
-4. Ouvrez « Espaces de travail locaux » et choisissez « Importer un paquet d’espace ».
+4. À l’étape Questionner, collez le contenu du fichier de sauvegarde dans le champ d’import, puis sélectionnez Importer.
 
-Rien n’est perdu si vous exportez avant que l’ancienne adresse cesse de fonctionner.
+Après l’import, vérifiez de nouveau les liens des sources et validez l’analyse avant de télécharger un rapport vérifié.
 
 </details>
 
@@ -64,12 +58,8 @@ Rien n’est perdu si vous exportez avant que l’ancienne adresse cesse de fonc
   and full record inspection, with relationship and evidence intelligence, a
   Connections view, and a deterministic evidence review queue. See
   [Results and evidence](docs/features/results-and-evidence.md).
-- **Local workspace.** Analyses are saved in the browser with immutable
-  revisions, a structured editor, crash recovery, a review ledger, approved
-  resolution transactions, revision history, and portable backup bundles. See
-  [Workspace](docs/features/workspace.md).
-- **Exports.** A human-readable HTML report and lossless canonical JSON. See the
-  [export contract](docs/export-contract.md).
+- **Local workspace.** Reload to reopen the last analysis with its evidence review and notes. Workspace bundles carry the saved analysis and its existing revision and ledger history between browsers.
+- **Exports.** Download a readable HTML report, the original canonical JSON for schema-valid imports, or v11 Workbench JSON for compact analyses. See the [export contract](docs/export-contract.md).
 
 Start with the [usage guide](docs/usage-guide.md) or the
 [documentation index](docs/README.md).
@@ -85,14 +75,10 @@ Start with the [usage guide](docs/usage-guide.md) or the
 6. Import, then resolve every disclosed semantic and evidence warning before
    publication.
 7. Review the full analytical record.
-8. Export the HTML report and canonical JSON.
-9. Use **Local workspaces** to reopen the analysis, browse its history, or back
-   it up as an integrity-checked bundle.
+8. Export the HTML report and JSON.
+9. In **Export**, select **Download workspace bundle** to back up your saved analysis, evidence details, and notes. To restore it, paste the bundle JSON into **Ask** and select **Import**. Evidence verification and sign-off reset on import.
 
-Unfinished intake work (topic, context, sources, prompt, and pasted answer) is
-restored after a reload. The analysis language stored in imported JSON controls
-report language and direction; changing the interface language does not relabel
-an imported analysis.
+The analysis language stored in imported JSON controls report language and direction. The interface language has its own setting.
 
 ## Biopolitical protocol
 

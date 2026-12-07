@@ -134,14 +134,13 @@ for (const [lang, fixture] of Object.entries(fixtures)) {
 
 const app = fs.readFileSync("src/app.js", "utf8") + ["ar", "en", "fr"].map(locale => fs.readFileSync(new URL(`../src/locales/${locale}.js`, import.meta.url), "utf8")).join("\n");
 for (const token of [
-  'appTitle: "التحليل الاستراتيجي وتحليل السياسة الحيوية"',
-  "رابط المصدر ليس رابط HTTP(S) مطلقًا",
-  "L’URL de la source n’est pas une URL HTTP(S) absolue",
-  "لا تطابق القيمة البنية التي تتطلبها صيغة التحليل",
-  "La valeur ne respecte pas la structure requise",
-  'class="j-audit-path" dir="ltr"',
+  'appTitle: "التحليل الاستراتيجي والسياسة الحيوية"',
+  'lensBio: "السياسة الحيوية"',
+  'lensBio: "Biopolitique"',
+  'waiveBtn: "اعتماد كخلفية دون مصدر"',
+  'waiveBtn: "Garder sans source"',
 ]) {
-  if (!app.includes(token)) fail(`localized import-audit contract missing: ${token}`);
+  if (!app.includes(token)) fail(`localized Biopolitics & evidence contract missing: ${token}`);
 }
 for (const file of ["index.html", "src/app.js", "src/biopolitics.js", ...["ar", "en", "fr"].map(locale => `src/locales/${locale}.js`)]) {
   const source = fs.readFileSync(file, "utf8");

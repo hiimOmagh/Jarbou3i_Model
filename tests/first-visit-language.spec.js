@@ -1,25 +1,32 @@
 import { test, expect } from "@playwright/test";
 
-// A first visit follows the browser's language list; Arabic when it names none we speak.
-// The suite itself pins locale "ar" (playwright.config.js), so each case sets its own.
-for (const [locale, lang, dir] of [["en-US", "en", "ltr"], ["fr-FR", "fr", "ltr"], ["ar-SA", "ar", "rtl"], ["de-DE", "ar", "rtl"]]) {
-  test.describe(`browser language ${locale}`, () => {
-    test.use({ locale });
-    test(`first visit opens in ${lang}`, async ({ page }) => {
-      await page.goto("./");
-      await expect(page.locator("html")).toHaveAttribute("lang", lang);
-      await expect(page.locator("html")).toHaveAttribute("dir", dir);
-    });
+test("first visit opens in Arabic RTL with zero external requests", async ({ page }) => {
+  const externalUrls = [];
+  page.on("request", (req) => {
+    const url = req.url();
+    if (!url.startsWith("http://127.0.0.1") && !url.startsWith("http://localhost") && !url.startsWith("data:") && !url.startsWith("blob:")) {
+      externalUrls.push(url);
+    }
   });
-}
 
-test.describe("a saved language wins over the browser language", () => {
-  test.use({ locale: "en-US" });
-  test("choosing Arabic once keeps Arabic on the next visit", async ({ page }) => {
-    await page.goto("./");
-    await page.locator("#langAr").click();
-    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-  });
+  await page.goto("./");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(externalUrls).toEqual([]);
+});
+
+test("language and theme selections persist across reloads", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#langFr").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+
+  await page.locator("#btnMenu").click();
+  await page.locator("#btnThemeDark").click();
+  await page.reload();
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });

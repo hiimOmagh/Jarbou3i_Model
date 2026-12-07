@@ -519,8 +519,10 @@ promotions[] { workspace_id, revision_id, evidence_id, promoted_at,
 11. **S11, make it evidence.** The form, the case read again at Review the
     change and at Confirm (the dialog gains a check before commit and a
     starting rationale), the resolution dialog with its diff, the pointer
-    and Save again, refusals, focus; acceptance 5, 9, 10, 12, 13. Test:
-    `tests/case-promotion.spec.js` (new).
+    and Save again, refusals, focus; acceptance 5, 9, 10, 12, 13. The
+    workbench removed this interface in v0.1.0. See
+    [ADR-0012](../decisions/0012-mvp-v010-modernisation.md). The retained
+    promotion core is covered by `npm run test:promotion`.
 
 ## Decisions taken by default
 

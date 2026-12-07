@@ -162,19 +162,13 @@ const feature = fs.readFileSync(
 );
 const index = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 for (const token of [
-  "createApplicationShell",
-  "APPLICATION_SHELL.render()",
-  "APPLICATION_SHELL.bind()",
-  "APPLICATION_SHELL.setDensity",
+  "createPlatformRuntime",
+  "renderPhaseAsk",
+  "renderPhaseExplore",
+  "renderPhaseExport",
 ]) {
-  assert(app.includes(token), `runtime integration is missing ${token}`);
+  assert(app.includes(token), `v11 modular runtime integration is missing ${token}`);
 }
-assert(
-  !app.includes("function renderApplicationShell") &&
-    !app.includes("function navigateShell") &&
-    !app.includes("function bindWorkspaceNavigation"),
-  "the entry point still owns extracted shell feature behavior",
-);
 for (const token of [
   "createShellPreferences",
   "nextShellSection",
@@ -192,13 +186,13 @@ assert(
   "density and navigation must remain the only selective shell render paths",
 );
 for (const token of [
-  'id="shellNextAction"',
-  'id="shellAnnouncement"',
-  // The setup phase is the guided flow: one step and its Continue at a time.
-  'id="flowNext"',
-  'data-flow-panel="answer"',
+  'id="phaseBar"',
+  'id="phaseNav"',
+  'id="btnMenu"',
+  'id="displayMenu"',
+  'id="regionHost"',
 ]) {
-  assert(index.includes(token), `shell markup is missing ${token}`);
+  assert(index.includes(token), `v11 shell markup is missing ${token}`);
 }
 
 console.log("Shell navigation checks passed.");

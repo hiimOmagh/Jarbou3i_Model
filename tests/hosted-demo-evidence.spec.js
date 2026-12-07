@@ -47,7 +47,7 @@ async function captureScreenshot(page, testInfo, fileName) {
 }
 
 async function waitForVisualAssets(page) {
-  const mascot = page.locator('.j-flow-mascot img');
+  const mascot = page.locator('.j-guide-rail img');
   await expect.poll(() => mascot.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
   await mascot.evaluate((image) => image.decode?.());
 }
@@ -66,8 +66,8 @@ async function visibleTextSnapshot(page, lang) {
     html_lang: lang,
     html_dir: languageDirections[lang],
     analysis_lens_buttons_present: {
-      strategic: await page.locator('[data-lens="strategic"]').isVisible(),
-      biopolitical: await page.locator('[data-lens="biopolitical"]').isVisible()
+      strategic: await page.locator('input[name="lensChoice"][value="strategic"]').isVisible(),
+      biopolitical: await page.locator('input[name="lensChoice"][value="biopolitical"]').isVisible()
     },
     visible_text_length: text.length,
     visible_text: text
@@ -78,10 +78,9 @@ test.describe('Hosted demo public UI evidence', () => {
   test('captures public UI evidence and visible text snapshots', async ({ page }, testInfo) => {
     await page.goto('./');
     await waitForVisualAssets(page);
-    await expect(page.locator('#loadSampleBtn')).toBeVisible();
+    await expect(page.locator('#btnSeeExample')).toBeVisible();
     await expect(page.locator('meta[name="app-version"]')).toHaveAttribute('content', EXPECTED_VERSION);
-    await expect(page.locator('[data-flow-step="lens"]')).toBeVisible();
-    await expect(page.locator('[data-lens="strategic"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('input[name="lensChoice"][value="strategic"]')).toBeChecked();
 
     if (testInfo.project.name === 'chromium') {
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -92,10 +91,9 @@ test.describe('Hosted demo public UI evidence', () => {
       await page.evaluate(() => window.scrollTo(0, 0));
       await captureScreenshot(page, testInfo, 'strategic-mode.png');
 
-      await openStep(page, "lens");
-      await page.locator('[data-lens="biopolitical"]').click();
-      await expect(page.locator('[data-lens="biopolitical"]')).toHaveAttribute('aria-checked', 'true');
-      await expect(page.locator('h1')).toContainText('Biopolitical');
+      await page.locator('input[name="lensChoice"][value="biopolitical"]').check();
+      await expect(page.locator('input[name="lensChoice"][value="biopolitical"]')).toBeChecked();
+      await expect(page.locator('#promptOut')).toContainText('LENS: Biopolitics');
       await page.evaluate(() => window.scrollTo(0, 0));
       await captureScreenshot(page, testInfo, 'biopolitical-mode.png');
 
