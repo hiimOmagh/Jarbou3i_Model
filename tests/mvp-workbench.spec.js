@@ -144,8 +144,16 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
 
     await page.locator("#phaseNav [data-phase='2']").click();
     await page.locator("#tabCaseBtn").click();
-    await expect(page.locator(".j-record-actions").getByText("[E9] Source missing")).toBeVisible();
+    const expectMissingChip = async (chip) => {
+      await expect(chip).toHaveAttribute("data-kind", "evidence-missing");
+      await expect(chip).toHaveCSS("border-top-style", "dashed");
+      await expect(chip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    };
+    await expectMissingChip(page.locator(".j-record-actions").getByText("[E9] Source missing"));
     await expect(page.locator(".j-record-actions").getByRole("button", { name: /E9/ })).toHaveCount(0);
+    await page.locator(".j-record-actions [data-open-rec]").click();
+    await expectMissingChip(page.locator("#inspectorDialog").getByText("[E9] Source missing"));
+    await page.locator("#btnInspOk").click();
     await showEvidence();
     await missing.getByRole("button", { name: "Keep as unsourced claim" }).click();
     await expect(missing.getByText("Unsourced claim", { exact: true })).toBeVisible();
@@ -168,11 +176,16 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
       analysis_lens: "strategic",
       language: "en",
       subject: { title: "Pure Framework Question", thesis: "Structural framing test." },
-      layers: [{ id: "interests", records: [{ id: "I1", title: "Incentive", detail: "Baseline framing." }] }],
+      layers: [{ id: "interests", records: [{ id: "I1", title: "Incentive", detail: "Baseline framing.", refs: ["E1"] }] }],
       sources: [],
     }));
     await page.locator("#btnRunImport").click();
     await expect(page.locator(".j-status[data-tone='signal']")).toContainText("Conceptual analysis");
+    await expect(page.getByRole("status").filter({ hasText: "Some references point to missing sources" })).toHaveCount(0);
+    await expect(page.locator("#btnOpenRepair")).toHaveCount(0);
+    await expect(page.locator("#tabEvBtn")).toHaveText("Evidence & notes");
+    await page.locator("#tabEvBtn").click();
+    await expect(page.locator("#btnOpenRepair2")).toHaveCount(0);
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnDlDraft")).toBeEnabled();
     await expect(page.locator("#btnDlJson")).toBeEnabled();

@@ -154,18 +154,97 @@ test("startup restores the saved case before accepting example navigation", asyn
   await expect(page.locator("#btnAskOwn")).toBeVisible();
 });
 
-test("asking your own question clears the active workspace across reloads", async ({ page }) => {
-  await importSourcedAndOpenExport(page);
+async function replaceWithExample(page) {
   await page.locator("#btnMenu").click();
   await page.locator("#btnMenuExample").click();
   await page.getByRole("dialog", { name: "Replace with example?" })
     .getByRole("button", { name: "Replace", exact: true }).click();
+}
+
+test("the replacement example can reopen the saved analysis", async ({ page }) => {
+  await importSourcedAndOpenExport(page);
+  await replaceWithExample(page);
+  await page.getByRole("button", { name: "Back to my analysis" }).click({ timeout: 5000 });
+  await expect(page.locator("main")).toContainText("Sample Maritime Export");
+  await expect(page.locator("#btnAskOwn")).toHaveCount(0);
+});
+
+test("asking your own question after replacing an analysis keeps it reachable on reload", async ({ page }) => {
+  await importSourcedAndOpenExport(page);
+  await replaceWithExample(page);
   await page.locator("#btnAskOwn").click();
+  await expect(page.locator("#inpTopic")).toHaveValue("");
+  await page.reload();
+  await expect(page.locator("main")).toContainText("Sample Maritime Export");
+});
+
+test("asking your own question from a standalone example keeps an empty Ask on reload", async ({ page, context }) => {
+  await page.goto("./");
+  await page.locator("#btnSeeExample").click();
+  await page.locator("#btnAskOwn").click();
+  const otherTab = await context.newPage();
+  await importSourcedAndOpenExport(otherTab);
   await page.reload();
   await expect(page.locator("#inpTopic")).toBeVisible();
   await expect(page.locator("#inpTopic")).toHaveValue("");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("jarbou3i-model-settings")).activeWorkspaceId)).toBeNull();
 });
+
+test("startup falls back to the latest workspace when the device selection was cleared", async ({ page, context }) => {
+  await importSourcedAndOpenExport(page);
+  await page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("jarbou3i-model-settings"));
+    localStorage.setItem("jarbou3i-model-settings", JSON.stringify({ ...settings, activeWorkspaceId: null }));
+  });
+  const otherTab = await context.newPage();
+  await otherTab.goto("./");
+  await expect(otherTab.locator("main")).toContainText("Sample Maritime Export");
+});
+
+test("a stale verification loads the other tab's review and allows later saves", async ({ page, context }) => {
+  await importSourcedAndOpenExport(page);
+  const staleTab = await context.newPage();
+  await staleTab.goto("./");
+  await staleTab.locator("#tabEvBtn").click();
+
+  await page.locator("#tabEvBtn").click();
+  await page.locator('[data-ev-act="E1:disputed"]').click();
+  await expect(page.locator(".j-ev-card .j-status")).toHaveText("Disputed");
+
+  await staleTab.locator("[data-ev-verify]").click();
+  await staleTab.locator("#btnInspVerify").click();
+  await expect(staleTab.locator("#toast")).toHaveText("This workspace changed in another tab. The latest saved version is open.", { timeout: 5000 });
+  await staleTab.locator("#tabEvBtn").click();
+  await expect(staleTab.locator(".j-ev-card .j-status")).toHaveText("Disputed");
+
+  await staleTab.locator("[data-note-toggle]").click();
+  await expect(staleTab.locator("[data-note-toggle]")).toHaveText("Reopen");
+  await page.reload();
+  await page.locator("#tabEvBtn").click();
+  await expect(page.locator(".j-ev-card .j-status")).toHaveText("Disputed");
+  await expect(page.locator("[data-note-toggle]")).toHaveText("Reopen");
+});
+
+for (const blocked of [false, true]) {
+  test(`startup releases the workbench when IndexedDB ${blocked ? "is blocked" : "never responds"}`, async ({ page }) => {
+    await page.addInitScript((blocked) => {
+      localStorage.setItem("jarbou3i-model-settings", JSON.stringify({ lang: "en" }));
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, ...args) {
+        if (name !== "jarbou3i-model-workspaces") return open.call(this, name, ...args);
+        const request = {};
+        if (blocked) queueMicrotask(() => request.onblocked?.());
+        return request;
+      };
+    }, blocked);
+    await page.goto("./", { waitUntil: "commit" });
+    await expect(page.locator("#toast")).toHaveText("The last saved workspace could not be opened.", {
+      timeout: blocked ? 3000 : 8000,
+    });
+    await expect(page.locator("#appShell")).not.toHaveAttribute("inert", "");
+    await page.locator("#inpTopic").fill("A new question");
+    await expect(page.locator("#inpTopic")).toHaveValue("A new question");
+  });
+}
 
 test("pasting an alpha.58 workspace bundle restores its canonical analysis", async ({ page }) => {
   const analysis = JSON.parse(await fs.readFile(new URL("../fixtures/sample-analysis-en.json", import.meta.url), "utf8"));

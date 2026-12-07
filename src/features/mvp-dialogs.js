@@ -40,7 +40,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         <div class="j-chip-row j-insp-chips">
           ${(r.refs || []).map((eid) => a.evidence.some((x) => x.id === eid)
             ? `<button class="j-ref-chip" type="button" data-insp-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`
-            : `<span class="j-ref-chip" data-kind="evidence-unverified">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`
+            : `<span class="j-ref-chip" data-kind="evidence-missing">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`
           ).join("") || `<span class="j-sec-note">${escapeHtml(t("noUrl"))}</span>`}
         </div>`;
       $("inspFoot").innerHTML = `<button class="j-btn" data-variant="primary" type="button" id="btnInspOk">${escapeHtml(t("closeBtn"))}</button>`;
@@ -76,10 +76,10 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         ev.quote = $("inpEvQuote").value.trim();
         ev.status = "verified";
         state.humanApproved = false;
-        await saveReview();
+        const saved = await saveReview();
         $("inspectorDialog").close();
         render();
-        showToast(`${ev.id} · ${t("ev_verified")}`);
+        if (saved) showToast(`${ev.id} · ${t("ev_verified")}`);
       };
     }
     $("inspBody").querySelectorAll("[data-insp-ev]").forEach((b) => {
@@ -122,10 +122,10 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     const proposals = applyRepairPatchToAnalysis(state.analysis, parsed.data);
     state.humanApproved = false;
     state.repairPatchText = "";
-    await saveReview();
+    const saved = await saveReview();
     $("repairDialog").close();
     render();
-    showToast(proposals ? tt("repairAppliedToast", { n: proposals }) : t("repairNoneToast"));
+    if (saved) showToast(proposals ? tt("repairAppliedToast", { n: proposals }) : t("repairNoneToast"));
   }
 
   function openCouncil(trigger) {

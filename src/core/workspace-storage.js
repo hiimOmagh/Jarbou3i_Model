@@ -70,7 +70,15 @@ export function createIndexedDbWorkspaceBackend({
     try {
       const request = indexedDB.open(databaseName, WORKSPACE_DATABASE_VERSION);
       request.onupgradeneeded = () => upgradeWorkspaceDatabase(request.result);
-      connection = await requestResult(request);
+      const opened = requestResult(request);
+      const blocked = new Promise((_, reject) => {
+        request.onblocked = () => {
+          // A blocked request can still succeed later, after its caller has moved on.
+          opened.then((database) => database.close(), () => {});
+          reject(storageError("STORAGE_BLOCKED", "IndexedDB is blocked by another connection."));
+        };
+      });
+      connection = await Promise.race([opened, blocked]);
       connection.onversionchange = () => {
         connection.close();
         connection = undefined;

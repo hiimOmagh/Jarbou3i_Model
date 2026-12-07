@@ -467,6 +467,7 @@
 }
 .j-ref-chip[data-kind="evidence"] { border-color: var(--j-ok); background: var(--j-ok-wash); color: var(--j-ok); }
 .j-ref-chip[data-kind="evidence-unverified"] { border-color: var(--j-warn); background: var(--j-warn-wash); color: var(--j-warn); }
+.j-ref-chip[data-kind="evidence-missing"] { border-style: dashed; background: transparent; color: var(--j-fg-muted); }
 .j-ref-chip[data-kind="evidence-waived"] { border-color: var(--j-line-strong); background: var(--j-panel-2); color: var(--j-fg-muted); }
 
 /* Connections SVG & Mobile Rail */

@@ -18,6 +18,7 @@ import { createDialogsController } from "./features/mvp-dialogs.js";
 const I18N = { ar, en, fr };
 const SETTINGS_KEY = "jarbou3i-model-settings";
 const TAB_WORKSPACE_KEY = "jarbou3i-tab-workspace";
+const WORKSPACE_RESTORE_TIMEOUT_MS = 5000;
 const $ = (id) => document.getElementById(id);
 
 const metaVersion = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "0.1.0";
@@ -76,6 +77,7 @@ const state = {
   answerText: "",
   importBanner: null,
   analysis: null,
+  exampleWorkspaceId: null,
   activeTab: "case",
   selectedLayer: "all",
   searchFilter: "",
@@ -196,6 +198,7 @@ function loadExample(trigger) {
 }
 
 function showExample() {
+  state.exampleWorkspaceId = activeWorkspace?.workspace?.workspace_id ?? state.exampleWorkspaceId;
   activeWorkspace = null;
   state.analysis = activeLensAdapter().createSample({ lang: state.uiLang });
   state.importBanner = null;
@@ -209,13 +212,30 @@ function showExample() {
 
 function clearWorkspaceSelection() {
   activeWorkspace = null;
-  // An explicit empty selection skips the fallback to the most recent workspace.
-  PLATFORM.settings.update({ activeWorkspaceId: null });
-  try { window.sessionStorage.setItem(TAB_WORKSPACE_KEY, ""); } catch { /* Use the device setting on reload. */ }
+  if (state.exampleWorkspaceId) return;
+  // Keep a standalone Ask empty in this tab without changing the device selection.
+  try { window.sessionStorage.setItem(TAB_WORKSPACE_KEY, ""); } catch { /* Tab storage is unavailable. */ }
+}
+
+async function reopenExampleWorkspace() {
+  const id = state.exampleWorkspaceId;
+  try {
+    const saved = await workspaces.restore(id, { fallback: false });
+    if (!state.analysis?.isExample || state.exampleWorkspaceId !== id) return;
+    if (saved) {
+      activateWorkspace(saved);
+      state.topic = loc(saved.analysis.subject.title);
+      render();
+      $("mainContent").focus();
+      return;
+    }
+  } catch { /* Use the same message as startup restore. */ }
+  showToast(t("workspaceRestoreError"), "crit");
 }
 
 function activateWorkspace(active) {
   activeWorkspace = active;
+  state.exampleWorkspaceId = null;
   state.analysis = active.analysis;
   state.humanApproved = active.approved ? active.analysis : false;
   state.lens = active.analysis.analysis_lens;
@@ -261,12 +281,19 @@ async function importAnalysis(data) {
 }
 
 async function saveReview() {
-  if (!activeWorkspace?.workspace || activeWorkspace.analysis !== state.analysis) return;
+  const active = activeWorkspace;
+  if (!active?.workspace || active.analysis !== state.analysis) return true;
   try {
-    await workspaces.saveReview(activeWorkspace, state.humanApproved === state.analysis);
+    const latest = await workspaces.saveReview(active, state.humanApproved === state.analysis);
+    if (!latest) return true;
+    if (activeWorkspace === active) {
+      activateWorkspace(latest);
+      showToast(t("workspaceChangedInAnotherTab"), "warn");
+    }
   } catch {
     showToast(t("workspaceSaveError"), "crit");
   }
+  return false;
 }
 
 function renderMain() {
@@ -284,6 +311,7 @@ function renderMain() {
         renderMain,
         saveReview,
         clearWorkspaceSelection,
+        reopenExampleWorkspace,
         openInspector: dialogs.openInspector,
         openRepair: dialogs.openRepair,
       });
@@ -310,16 +338,24 @@ function setUiLanguage(lang) {
   render();
 }
 
+let restoreTimer;
 try {
   let id = PLATFORM.bootSettings.activeWorkspaceId;
   try { id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) ?? id; } catch { /* Use the device setting. */ }
-  const saved = id === "" || id === null ? null : await workspaces.restore(id);
+  const saved = id === "" ? null : await Promise.race([
+    workspaces.restore(id),
+    new Promise((_, reject) => {
+      restoreTimer = setTimeout(() => reject(new Error("Workspace restore timed out.")), WORKSPACE_RESTORE_TIMEOUT_MS);
+    }),
+  ]);
   if (saved) {
     activateWorkspace(saved);
     state.topic = loc(saved.analysis.subject.title);
   }
 } catch {
   showToast(t("workspaceRestoreError"), "crit");
+} finally {
+  clearTimeout(restoreTimer);
 }
 
 document.querySelectorAll("#langSeg button").forEach((b) => {

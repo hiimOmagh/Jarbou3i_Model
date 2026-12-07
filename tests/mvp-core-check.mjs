@@ -163,7 +163,31 @@ import ar from "../src/locales/ar.js";
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
 }
 
-// 6. Bundle integrity does not authenticate evidence verification or sign-off.
+// 6. Re-importing a backup of this device's own review keeps its sign-off.
+{
+  const raw = {
+    analysis_id: "local-review",
+    analysis_lens: "strategic",
+    language: "en",
+    subject: { title: "Local review" },
+    sources: [{ id: "E1", title: "Source", url: "https://example.org/report" }],
+  };
+  const analysis = normalizeAnalysis(raw, { sourceAccess: "web" });
+  const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend() });
+  const workspaces = createWorkbenchWorkspaces({ repository });
+  const active = await workspaces.create(raw, analysis, "web", []);
+  active.analysis.evidence[0].status = "verified";
+  await workspaces.saveReview(active, true);
+  const bundle = await workspaces.bundle(active);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const imported = await workspaces.importBundle(bundle);
+    assert.equal(imported.approved, true, "local sign-off survives re-import");
+    assert.equal(imported.analysis.evidence[0].status, "verified");
+    assert.deepEqual(imported.workspace, bundle.workspace);
+  }
+}
+
+// 7. Bundle integrity does not authenticate evidence verification or sign-off.
 {
   const analysis = {
     analysis_id: "imported-review",
@@ -194,12 +218,15 @@ import ar from "../src/locales/ar.js";
     ],
   };
   const bundle = await createWorkspaceBundle(workspace);
-  for (const initial of [[], [workspace]]) {
+  const localWithoutReview = structuredClone(workspace);
+  delete localWithoutReview.metadata.workbench_review;
+  for (const initial of [[], [localWithoutReview]]) {
     const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend(initial) });
     const workspaces = createWorkbenchWorkspaces({ repository });
     const imported = await workspaces.importBundle(bundle);
+    const reimported = await workspaces.importBundle(bundle);
     const restored = await workspaces.restore(workspace.workspace_id);
-    for (const active of [imported, restored]) {
+    for (const active of [imported, reimported, restored]) {
       assert.equal(active.approved, false);
       assert.deepEqual(active.analysis.unsourcedRefs, []);
       assert.deepEqual(active.analysis.evidence.map(({ status }) => status), ["unverified", "unverified", "disputed"]);

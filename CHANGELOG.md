@@ -22,10 +22,17 @@
 
 ### Fixed
 
-- Restore the selected workspace before enabling the workbench controls. Local evidence review, notes, and sign-off survive reloads. Importing a workspace bundle resets evidence verification and sign-off.
+- Restore the selected workspace before enabling the workbench controls. Local evidence review, notes, and sign-off survive reloads.
 - Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
 - Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
-- Confirm example replacement in a localized dialog. Starting your own question clears the workspace selection saved for the next reload.
+- Confirm example replacement in a localized dialog.
+- Suppress missing-source notices, repair actions, and missing-source counts for conceptual drafts.
+- Display missing-source references as dashed, unfilled labels in the case file and record inspector.
+- Let users return from an example to the saved analysis and restore the latest workspace when no tab selection is set.
+- Load the latest review and notify the user when a save conflicts with an edit from another tab.
+- Preserve matching local sign-off when re-importing a backup and clear verification and approval from unfamiliar reviews.
+- Release workbench controls when workspace restore is blocked or times out.
+- Remove the unused At-a-Glance and loading strings from the Arabic, English, and French catalogs.
 
 ## v2.1.0-alpha.58
 
