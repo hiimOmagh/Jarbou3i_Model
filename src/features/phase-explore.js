@@ -12,12 +12,13 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
 
   const a = state.analysis;
   const gate = computeGate(a, state.humanApproved);
-  const missing = gate.mode === "conceptual" ? [] : missingSourceIds(a);
+  const conceptual = gate.mode === "conceptual";
+  const missing = conceptual ? [] : missingSourceIds(a);
   const unsourced = new Set(a.unsourcedRefs);
   const openMissing = missing.filter((id) => !unsourced.has(id)).length;
   const canRepair = gate.unverified + gate.disputed + openMissing > 0;
   const evidenceChecks = gate.unverified + gate.disputed + gate.openNotes + openMissing;
-  const evidenceCount = gate.mode === "conceptual" ? "" : ` (${evidenceChecks})`;
+  const evidenceCount = !conceptual || gate.openNotes > 0 ? ` (${evidenceChecks})` : "";
   const isBio = a.layers.length > 6;
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
@@ -98,6 +99,11 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
                     <button class="j-ref-chip" type="button" data-open-rec="${escapeHtml(l.id)}:${escapeHtml(r.id)}">${escapeHtml(t("inspectBtn"))}</button>
                     ${(r.refs || []).map((eid) => {
                       const ev = a.evidence.find((x) => x.id === eid);
+                      if (conceptual) {
+                        return ev
+                          ? `<button class="j-ref-chip" type="button" data-open-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`
+                          : `<span class="j-ref-chip">[${escapeHtml(eid)}]</span>`;
+                      }
                       if (!ev) return `<span class="j-ref-chip" data-kind="evidence-missing">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`;
                       const st = ev.status;
                       const kind = st === "verified" ? "evidence" : st === "waived" ? "evidence-waived" : "evidence-unverified";

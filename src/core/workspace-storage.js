@@ -6,6 +6,7 @@ export const WORKSPACE_DATABASE_NAME = "jarbou3i-model-workspaces";
 export const WORKSPACE_DATABASE_VERSION = 2;
 export const WORKSPACE_STORE_NAME = "workspaces";
 export const RECOVERY_JOURNAL_STORE_NAME = "recovery-journal";
+const WORKSPACE_OPEN_TIMEOUT_MS = 5000;
 
 export class WorkspaceStorageError extends Error {
   constructor(code, message, cause) {
@@ -67,25 +68,33 @@ export function createIndexedDbWorkspaceBackend({
   async function open() {
     if (connection) return connection;
     if (!indexedDB?.open) throw storageError("STORAGE_UNAVAILABLE", "IndexedDB is unavailable.");
+    let timer;
+    let opened;
     try {
       const request = indexedDB.open(databaseName, WORKSPACE_DATABASE_VERSION);
       request.onupgradeneeded = () => upgradeWorkspaceDatabase(request.result);
-      const opened = requestResult(request);
-      const blocked = new Promise((_, reject) => {
+      opened = requestResult(request);
+      const interrupted = new Promise((_, reject) => {
         request.onblocked = () => {
-          // A blocked request can still succeed later, after its caller has moved on.
-          opened.then((database) => database.close(), () => {});
           reject(storageError("STORAGE_BLOCKED", "IndexedDB is blocked by another connection."));
         };
+        timer = setTimeout(() => {
+          reject(storageError("STORAGE_OPEN_TIMEOUT", "Opening workspace storage timed out."));
+        }, WORKSPACE_OPEN_TIMEOUT_MS);
       });
-      connection = await Promise.race([opened, blocked]);
-      connection.onversionchange = () => {
-        connection.close();
-        connection = undefined;
+      const database = await Promise.race([opened, interrupted]);
+      database.onversionchange = () => {
+        database.close();
+        if (connection === database) connection = undefined;
       };
-      return connection;
+      connection = database;
+      return database;
     } catch (error) {
+      // A blocked or timed-out request may still open a connection later.
+      opened?.then((database) => database.close(), () => {});
       throw mapStorageFailure(error);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

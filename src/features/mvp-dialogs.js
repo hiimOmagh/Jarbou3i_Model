@@ -2,7 +2,7 @@
 
 import { extractJsonTolerant } from "../core/mvp-parser.js";
 import { buildRepairPrompt } from "../core/mvp-prompts.js";
-import { applyRepairPatchToAnalysis, sourceUrl } from "../core/mvp-gate.js";
+import { applyRepairPatchToAnalysis, isConceptualDraftAnalysis, sourceUrl } from "../core/mvp-gate.js";
 import { escapeHtml } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 
@@ -31,6 +31,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
       const l = a.layers.find((x) => x.id === layerId);
       const r = l && l.records.find((x) => x.id === id);
       if (!r) return;
+      const conceptual = isConceptualDraftAnalysis(a);
       $("inspId").textContent = `${r.id} · ${loc(l.name)}`;
       $("inspTitle").textContent = loc(r.title);
       $("inspBody").innerHTML = `
@@ -38,10 +39,13 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         ${r.meta ? `<div class="j-chip j-insp-meta">${escapeHtml(loc(r.meta))}</div>` : ""}
         <div class="j-label j-insp-label">${escapeHtml(t("citingClaimsLabel"))}</div>
         <div class="j-chip-row j-insp-chips">
-          ${(r.refs || []).map((eid) => a.evidence.some((x) => x.id === eid)
-            ? `<button class="j-ref-chip" type="button" data-insp-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`
-            : `<span class="j-ref-chip" data-kind="evidence-missing">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`
-          ).join("") || `<span class="j-sec-note">${escapeHtml(t("noUrl"))}</span>`}
+          ${(r.refs || []).map((eid) => {
+            if (a.evidence.some((x) => x.id === eid)) {
+              return `<button class="j-ref-chip" type="button" data-insp-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`;
+            }
+            if (conceptual) return `<span class="j-ref-chip">[${escapeHtml(eid)}]</span>`;
+            return `<span class="j-ref-chip" data-kind="evidence-missing">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`;
+          }).join("") || `<span class="j-sec-note">${escapeHtml(t("noUrl"))}</span>`}
         </div>`;
       $("inspFoot").innerHTML = `<button class="j-btn" data-variant="primary" type="button" id="btnInspOk">${escapeHtml(t("closeBtn"))}</button>`;
     } else {

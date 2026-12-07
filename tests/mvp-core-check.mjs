@@ -170,21 +170,37 @@ import ar from "../src/locales/ar.js";
     analysis_lens: "strategic",
     language: "en",
     subject: { title: "Local review" },
-    sources: [{ id: "E1", title: "Source", url: "https://example.org/report" }],
+    sources: [
+      { id: "E1", title: "Source", url: "https://example.org/report" },
+      { id: "E2", title: "Waived source" },
+    ],
   };
   const analysis = normalizeAnalysis(raw, { sourceAccess: "web" });
   const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend() });
   const workspaces = createWorkbenchWorkspaces({ repository });
   const active = await workspaces.create(raw, analysis, "web", []);
+  const olderBundle = await workspaces.bundle(active);
   active.analysis.evidence[0].status = "verified";
+  active.analysis.evidence[1].status = "waived";
   await workspaces.saveReview(active, true);
   const bundle = await workspaces.bundle(active);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const imported = await workspaces.importBundle(bundle);
+  const forged = structuredClone(bundle.workspace);
+  forged.metadata.workbench_review.evidence[0].status = "disputed";
+  const forgedBundle = await createWorkspaceBundle(forged);
+
+  for (const [backup, ignored] of [[bundle, false], [olderBundle, true], [forgedBundle, true]]) {
+    const imported = await workspaces.importBundle(backup);
     assert.equal(imported.approved, true, "local sign-off survives re-import");
-    assert.equal(imported.analysis.evidence[0].status, "verified");
+    assert.deepEqual(imported.analysis.evidence.map(({ status }) => status), ["verified", "waived"]);
+    assert.equal(Boolean(imported.ignoredBackupReview), ignored);
     assert.deepEqual(imported.workspace, bundle.workspace);
+    assert.deepEqual(await repository.get(active.workspace.workspace_id), bundle.workspace);
   }
+
+  const renamed = structuredClone(bundle.workspace);
+  renamed.metadata.title = "Renamed backup";
+  const renamedBundle = await createWorkspaceBundle(renamed);
+  await assert.rejects(() => workspaces.importBundle(renamedBundle), { code: "WORKSPACE_EXISTS" });
 }
 
 // 7. Bundle integrity does not authenticate evidence verification or sign-off.
@@ -223,18 +239,21 @@ import ar from "../src/locales/ar.js";
   for (const initial of [[], [localWithoutReview]]) {
     const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend(initial) });
     const workspaces = createWorkbenchWorkspaces({ repository });
+    const local = await workspaces.restore(workspace.workspace_id, { fallback: false });
     const imported = await workspaces.importBundle(bundle);
     const reimported = await workspaces.importBundle(bundle);
     const restored = await workspaces.restore(workspace.workspace_id);
     for (const active of [imported, reimported, restored]) {
       assert.equal(active.approved, false);
       assert.deepEqual(active.analysis.unsourcedRefs, []);
-      assert.deepEqual(active.analysis.evidence.map(({ status }) => status), ["unverified", "unverified", "disputed"]);
+      assert.deepEqual(active.analysis.evidence.map(({ status }) => status),
+        ["unverified", "unverified", local ? "unverified" : "disputed"]);
       assert.equal(active.analysis.evidence[0].url, "https://example.org/report");
       assert.equal(active.analysis.evidence[0].quote.en, "Excerpt");
       assert.equal(computeGate(active.analysis, active.approved && active.analysis).mode, "needs_check");
       assert.deepEqual(active.workspace.working_draft, workspace.working_draft);
     }
+    if (local) assert.deepEqual(restored.workspace, local.workspace);
   }
 }
 

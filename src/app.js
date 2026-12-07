@@ -233,7 +233,7 @@ async function reopenExampleWorkspace() {
   showToast(t("workspaceRestoreError"), "crit");
 }
 
-function activateWorkspace(active) {
+function activateWorkspace(active, { phase = 2, tab = "case" } = {}) {
   activeWorkspace = active;
   state.exampleWorkspaceId = null;
   state.analysis = active.analysis;
@@ -241,8 +241,8 @@ function activateWorkspace(active) {
   state.lens = active.analysis.analysis_lens;
   state.analysisLang = active.analysis.language;
   state.sourceAccess = active.sourceAccess;
-  state.phase = 2;
-  state.activeTab = "case";
+  state.phase = phase;
+  state.activeTab = tab;
   state.selectedLayer = "all";
   state.searchFilter = "";
   state.connFilter = "all";
@@ -256,7 +256,9 @@ function activateWorkspace(active) {
 
 async function importAnalysis(data) {
   if (isWorkspaceBundle(data)) {
-    activateWorkspace(await workspaces.importBundle(data));
+    const active = await workspaces.importBundle(data);
+    activateWorkspace(active);
+    if (active.ignoredBackupReview) showToast(t("workspaceBackupReviewIgnored"), "warn");
     return;
   }
   if (data.artifact && (data.artifact !== WORKBENCH_ANALYSIS_ARTIFACT || data.artifact_version !== 1)) {
@@ -274,7 +276,8 @@ async function importAnalysis(data) {
   });
   try {
     activateWorkspace(await workspaces.create(payload, analysis, state.sourceAccess, state.suppliedSources));
-  } catch {
+  } catch (error) {
+    if (error?.code === "STORAGE_OPEN_TIMEOUT") throw error;
     activateWorkspace({ analysis, approved: false, sourceAccess: state.sourceAccess });
     showToast(t("workspaceSaveError"), "crit");
   }
@@ -287,7 +290,7 @@ async function saveReview() {
     const latest = await workspaces.saveReview(active, state.humanApproved === state.analysis);
     if (!latest) return true;
     if (activeWorkspace === active) {
-      activateWorkspace(latest);
+      activateWorkspace(latest, { phase: state.phase, tab: state.activeTab });
       showToast(t("workspaceChangedInAnotherTab"), "warn");
     }
   } catch {

@@ -178,14 +178,25 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
       subject: { title: "Pure Framework Question", thesis: "Structural framing test." },
       layers: [{ id: "interests", records: [{ id: "I1", title: "Incentive", detail: "Baseline framing.", refs: ["E1"] }] }],
       sources: [],
+      audit: [{ id: "N1", title: "Review the framing" }],
     }));
     await page.locator("#btnRunImport").click();
     await expect(page.locator(".j-status[data-tone='signal']")).toContainText("Conceptual analysis");
     await expect(page.getByRole("status").filter({ hasText: "Some references point to missing sources" })).toHaveCount(0);
     await expect(page.locator("#btnOpenRepair")).toHaveCount(0);
-    await expect(page.locator("#tabEvBtn")).toHaveText("Evidence & notes");
+    const caseRef = page.locator(".j-record-actions").getByText("[E1]", { exact: true });
+    await expect(caseRef).toBeVisible();
+    await expect(caseRef).not.toHaveAttribute("data-kind", /evidence/);
+    await page.locator(".j-record-actions [data-open-rec]").click();
+    const inspectorRef = page.locator("#inspectorDialog").getByText("[E1]", { exact: true });
+    await expect(inspectorRef).toBeVisible();
+    await expect(inspectorRef).not.toHaveAttribute("data-kind", /evidence/);
+    await page.locator("#btnInspOk").click();
+    await expect(page.locator("#tabEvBtn")).toHaveText("Evidence & notes (1)");
     await page.locator("#tabEvBtn").click();
     await expect(page.locator("#btnOpenRepair2")).toHaveCount(0);
+    await page.locator("[data-note-toggle]").click();
+    await expect(page.locator("#tabEvBtn")).toHaveText("Evidence & notes");
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnDlDraft")).toBeEnabled();
     await expect(page.locator("#btnDlJson")).toBeEnabled();

@@ -153,10 +153,20 @@ export function createWorkbenchWorkspaces({
     async importBundle(bundle) {
       const workspace = await parseWorkspaceBundle(bundle);
       const local = await repository.get(workspace.workspace_id);
+      if (local) {
+        if (workspaceContent(local) !== workspaceContent(workspace)) {
+          const error = new Error("A different revision of this workspace is already saved on this device.");
+          error.code = "WORKSPACE_EXISTS";
+          throw error;
+        }
+        return {
+          ...openWorkspace(local),
+          ignoredBackupReview: canonicalStringify(local.metadata.workbench_review ?? null) !==
+            canonicalStringify(workspace.metadata.workbench_review ?? null),
+        };
+      }
+
       const active = openWorkspace(workspace);
-      const localActive = local && openWorkspace(local);
-      const localReview = localActive && canonicalStringify(reviewSnapshot(localActive, localActive.approved));
-      if (localActive && localReview === canonicalStringify(reviewSnapshot(active, active.approved))) return localActive;
 
       // The bundle checksum establishes integrity. Review must happen on this device.
       const resetStatuses = active.analysis.evidence.filter(({ status }) => status === "verified" || status === "waived");
@@ -170,17 +180,7 @@ export function createWorkbenchWorkspaces({
         };
       }
 
-      if (!local) {
-        active.workspace = await repository.create(active.workspace);
-      } else if (workspaceContent(local) !== workspaceContent(workspace)) {
-        const error = new Error("A different revision of this workspace is already saved on this device.");
-        error.code = "WORKSPACE_EXISTS";
-        throw error;
-      } else {
-        const review = reviewSnapshot(active, active.approved);
-        if (localReview === canonicalStringify(review)) return localActive;
-        active.workspace = await replaceReview(local, review);
-      }
+      active.workspace = await repository.create(active.workspace);
       return active;
     },
     async bundle(active) {

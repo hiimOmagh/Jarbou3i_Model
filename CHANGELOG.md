@@ -26,12 +26,12 @@
 - Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
 - Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.
 - Confirm example replacement in a localized dialog.
-- Suppress missing-source notices, repair actions, and missing-source counts for conceptual drafts.
+- Suppress missing-source notices and repair actions for conceptual drafts. Show neutral reference chips and count only open notes on the Evidence & notes tab.
 - Display missing-source references as dashed, unfilled labels in the case file and record inspector.
 - Let users return from an example to the saved analysis and restore the latest workspace when no tab selection is set.
-- Load the latest review and notify the user when a save conflicts with an edit from another tab.
-- Preserve matching local sign-off when re-importing a backup and clear verification and approval from unfamiliar reviews.
-- Release workbench controls when workspace restore is blocked or times out.
+- Keep the current tab open and tell the user their last change was not saved after a conflict with another tab.
+- Preserve the local review when a backup matches the workspace content, report ignored backup reviews, and refuse backups with different content. Clear verification, waivers, and approval when importing a workspace new to the device.
+- Time out opening workspace storage after five seconds, report failed saves, and let users retry stalled imports.
 - Remove the unused At-a-Glance and loading strings from the Arabic, English, and French catalogs.
 
 ## v2.1.0-alpha.58
