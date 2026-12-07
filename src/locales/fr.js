@@ -98,6 +98,8 @@ export default {
   inspectBtn: "Inspecter",
   ev_verified: "Vérifiée",
   ev_unverified: "À vérifier",
+  ev_missing: "Source manquante",
+  missingSourcesNotice: "Certains renvois pointent vers des sources manquantes. Examinez-les dans l’onglet Preuves et notes.",
   ev_waived: "Affirmation sans source",
   ev_disputed: "Contestée",
   connHint: "Cliquez sur une station pour inspecter la fiche et ses sources.",

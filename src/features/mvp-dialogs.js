@@ -38,7 +38,10 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
         ${r.meta ? `<div class="j-chip j-insp-meta">${escapeHtml(loc(r.meta))}</div>` : ""}
         <div class="j-label j-insp-label">${escapeHtml(t("citingClaimsLabel"))}</div>
         <div class="j-chip-row j-insp-chips">
-          ${(r.refs || []).map((eid) => `<button class="j-ref-chip" type="button" data-insp-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`).join("") || `<span class="j-sec-note">${escapeHtml(t("noUrl"))}</span>`}
+          ${(r.refs || []).map((eid) => a.evidence.some((x) => x.id === eid)
+            ? `<button class="j-ref-chip" type="button" data-insp-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`
+            : `<span class="j-ref-chip" data-kind="evidence-unverified">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`
+          ).join("") || `<span class="j-sec-note">${escapeHtml(t("noUrl"))}</span>`}
         </div>`;
       $("inspFoot").innerHTML = `<button class="j-btn" data-variant="primary" type="button" id="btnInspOk">${escapeHtml(t("closeBtn"))}</button>`;
     } else {
@@ -95,7 +98,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     $("btnCancelRepair").textContent = t("closeBtn");
     $("btnApplyRepair").textContent = t("repairApplyBtn");
     $("repairBody").innerHTML = `
-      <p class="j-sec-note">${escapeHtml(tt("repairDesc", { n: openEv.length }))}</p>
+      <p class="j-sec-note">${escapeHtml(openEv.length ? tt("repairDesc", { n: openEv.length }) : t("missingSourcesNotice"))}</p>
       <pre class="j-textarea j-code j-prompt-pre" dir="ltr">${escapeHtml(promptTxt)}</pre>
       <div class="j-btn-row j-repair-copy"><button class="j-btn" data-size="sm" data-variant="primary" type="button" id="btnCopyRepair">${ICONS.copy}<span>${escapeHtml(t("repairCopyBtn"))}</span></button></div>
       <div class="j-field">

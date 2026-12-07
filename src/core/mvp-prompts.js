@@ -1,5 +1,7 @@
 /* Concise 1-pass prompt, continuation prompt, and targeted repair prompt builders. */
 
+import { missingSourceIds } from "./mvp-gate.js";
+
 export function buildGeneratedPrompt({
   topic = "",
   context = "",
@@ -74,6 +76,11 @@ export function buildRepairPrompt(analysis, loc = (v) => String(v || "")) {
       );
       lines.push(`- ${e.id}: "${loc(e.title)}" (cited for: ${citing[0] || "claim"})`);
     });
+  }
+  const unsourced = new Set(analysis.unsourcedRefs);
+  const missing = missingSourceIds(analysis).filter((id) => !unsourced.has(id));
+  if (missing.length) {
+    lines.push(`MISSING SOURCE REFERENCES: ${JSON.stringify(missing)}. These IDs have no source entry. Omit them from evidence_updates and never invent sources for them.`);
   }
   lines.push('PATCH SHAPE: { "evidence_updates":[{ "id":"E2", "url":"https://... or null", "date":"YYYY-MM-DD" }] }');
   return lines.join("\n");

@@ -98,6 +98,8 @@ export default {
   inspectBtn: "Inspect",
   ev_verified: "Verified",
   ev_unverified: "Needs check",
+  ev_missing: "Source missing",
+  missingSourcesNotice: "Some references point to missing sources. Review them in the Evidence tab.",
   ev_waived: "Unsourced claim",
   ev_disputed: "Disputed",
   connHint: "Click any station node to inspect its claim and sources.",

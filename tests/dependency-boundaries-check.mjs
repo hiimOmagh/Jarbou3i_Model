@@ -177,7 +177,6 @@ const baseline = {
     "src/app.js: document.title",
     "src/app.js: globalThis.Jarbou3iPlatformDiagnostics",
     "src/app.js: navigator.clipboard",
-    "src/app.js: window.confirm",
     "src/app.js: window.sessionStorage",
     "src/app.js: window.localStorage",
     "src/biopolitical-report.js: root.Jarbou3iBiopoliticalReport",

@@ -16,6 +16,18 @@ export function isConceptualDraftAnalysis(analysis) {
   return ev.every((item) => !sourceUrl(item.url));
 }
 
+export function missingSourceIds(analysis) {
+  const evidence = Array.isArray(analysis.evidence) ? analysis.evidence : [];
+  const knownIds = new Set(evidence.map((item) => item.id));
+  const references = new Set(analysis.references || []);
+  for (const layer of analysis.layers || []) {
+    for (const record of layer.records || []) {
+      for (const id of record.refs || []) references.add(id);
+    }
+  }
+  return [...references].filter((id) => !knownIds.has(id));
+}
+
 export function computeGate(analysis, humanApproved = false) {
   if (!analysis) {
     return {
@@ -49,14 +61,8 @@ export function computeGate(analysis, humanApproved = false) {
     };
   }
 
-  const knownIds = new Set(ev.map((item) => item.id));
-  const references = new Set(analysis.references || []);
-  for (const layer of analysis.layers || []) {
-    for (const record of layer.records || []) {
-      for (const id of record.refs || []) references.add(id);
-    }
-  }
-  const dangling = [...references].filter((id) => !knownIds.has(id)).length;
+  const unsourced = new Set(analysis.unsourcedRefs);
+  const dangling = missingSourceIds(analysis).filter((id) => !unsourced.has(id)).length;
   const blockers = Math.max(1 - verified, unverified + disputed + openNotes + dangling);
   const mode = blockers > 0 ? "needs_check" : (humanApproved === analysis ? "approved" : "eligible");
   return {

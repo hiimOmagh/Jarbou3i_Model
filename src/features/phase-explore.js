@@ -1,6 +1,6 @@
 /* Phase 2 (Explore): At-a-glance brief, Transit model map, Case file, Connections SVG, Evidence & notes. */
 
-import { computeGate } from "../core/mvp-gate.js";
+import { computeGate, missingSourceIds } from "../core/mvp-gate.js";
 import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
@@ -12,6 +12,10 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
 
   const a = state.analysis;
   const gate = computeGate(a, state.humanApproved);
+  const missing = missingSourceIds(a);
+  const unsourced = new Set(a.unsourcedRefs);
+  const openMissing = missing.filter((id) => !unsourced.has(id)).length;
+  const canRepair = gate.unverified + gate.disputed + openMissing > 0;
   const isBio = a.layers.length > 6;
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
@@ -92,7 +96,8 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
                     <button class="j-ref-chip" type="button" data-open-rec="${escapeHtml(l.id)}:${escapeHtml(r.id)}">${escapeHtml(t("inspectBtn"))}</button>
                     ${(r.refs || []).map((eid) => {
                       const ev = a.evidence.find((x) => x.id === eid);
-                      const st = ev ? ev.status : "unverified";
+                      if (!ev) return `<span class="j-ref-chip" data-kind="evidence-unverified">[${escapeHtml(eid)}] ${escapeHtml(t("ev_missing"))}</span>`;
+                      const st = ev.status;
                       const kind = st === "verified" ? "evidence" : st === "waived" ? "evidence-waived" : "evidence-unverified";
                       return `<button class="j-ref-chip" type="button" data-kind="${kind}" data-open-ev="${escapeHtml(eid)}">[${escapeHtml(eid)}] ${escapeHtml(t(`ev_${st}`))}</button>`;
                     }).join("")}
@@ -135,7 +140,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     tabBody = `
       <div class="j-ev-toolbar">
         <span class="j-label">${escapeHtml(tt("evSummary", { v: gate.verified, t: gate.totalSrc }))}</span>
-        ${gate.unverified + gate.disputed > 0 ? `<button class="j-btn" data-size="sm" type="button" id="btnOpenRepair2">${escapeHtml(t("nextFixBtn"))}</button>` : ""}
+        ${canRepair ? `<button class="j-btn" data-size="sm" type="button" id="btnOpenRepair2">${escapeHtml(t("nextFixBtn"))}</button>` : ""}
       </div>
       <div class="j-ev-list">
         ${a.evidence.map((ev) => {
@@ -170,6 +175,23 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
               </div>
             </article>`;
         }).join("")}
+        ${missing.map((id) => {
+          const kept = unsourced.has(id);
+          const tone = kept ? "signal" : "warn";
+          return `
+            <article class="j-card j-ev-card" data-tone="${tone}">
+              <div class="j-ev-top">
+                <div class="j-chip-row">
+                  <span class="j-rec-id">${escapeHtml(id)}</span>
+                  <span class="j-status" data-tone="${tone}"><span class="j-status-shape"></span><span>${escapeHtml(t("ev_missing"))}</span></span>
+                  ${kept ? `<span class="j-chip">${escapeHtml(t("ev_waived"))}</span>` : ""}
+                </div>
+              </div>
+              <div class="j-btn-row">
+                <button class="j-btn" data-size="sm" type="button" data-unsourced-ref="${escapeHtml(id)}">${escapeHtml(t(kept ? "reopenBtn" : "waiveBtn"))}</button>
+              </div>
+            </article>`;
+        }).join("")}
       </div>
       ${(a.notes || []).length
         ? `<div class="j-notes-wrap">
@@ -199,6 +221,9 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     ${state.importBanner?.kind === "ok"
       ? `<div class="j-note" data-tone="ok" role="status"><span>${escapeHtml(state.importBanner.msg)}</span></div>`
       : ""}
+    ${openMissing
+      ? `<div class="j-note" data-tone="warn" role="status"><span>${escapeHtml(t("missingSourcesNotice"))}</span></div>`
+      : ""}
 
     <section class="j-card" data-tone="${statusTone}">
       <div class="j-glance-head">
@@ -208,7 +233,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
           <p class="j-sec-note" dir="auto">${escapeHtml(loc(a.subject.question))}</p>
         </div>
         <div class="j-btn-row">
-          ${gate.unverified + gate.disputed > 0 ? `<button class="j-btn" data-size="sm" type="button" id="btnOpenRepair">${escapeHtml(t("nextFixBtn"))}</button>` : ""}
+          ${canRepair ? `<button class="j-btn" data-size="sm" type="button" id="btnOpenRepair">${escapeHtml(t("nextFixBtn"))}</button>` : ""}
           <button class="j-btn" data-variant="primary" type="button" id="btnGoP3"><span>${escapeHtml(t("nextExportBtn"))}</span>${ICONS.arrow}</button>
         </div>
       </div>
@@ -226,7 +251,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
       <div class="j-tabs" role="tablist">
         <button class="j-tab" role="tab" type="button" id="tabCaseBtn" aria-controls="exploreTabPanel" data-tab="case" aria-selected="${state.activeTab === "case"}">${escapeHtml(t("tabCase"))}</button>
         <button class="j-tab" role="tab" type="button" id="tabConnBtn" aria-controls="exploreTabPanel" data-tab="connections" aria-selected="${state.activeTab === "connections"}">${escapeHtml(t("tabConn"))}</button>
-        <button class="j-tab" role="tab" type="button" id="tabEvBtn" aria-controls="exploreTabPanel" data-tab="evidence" aria-selected="${state.activeTab === "evidence"}">${escapeHtml(t("tabEvidence"))} (${gate.unverified + gate.disputed + gate.openNotes})</button>
+        <button class="j-tab" role="tab" type="button" id="tabEvBtn" aria-controls="exploreTabPanel" data-tab="evidence" aria-selected="${state.activeTab === "evidence"}">${escapeHtml(t("tabEvidence"))} (${gate.unverified + gate.disputed + gate.openNotes + openMissing})</button>
       </div>
       <div id="exploreTabPanel" role="tabpanel">${tabBody}</div>
     </section>`;
@@ -328,6 +353,18 @@ export function bindPhaseExploreEvents(state, { $, render, renderMain, openInspe
       const n = state.analysis?.notes.find((x) => x.id === b.dataset.noteToggle);
       if (!n) return;
       n.disposition = n.disposition === "open" ? "resolved" : "open";
+      state.humanApproved = false;
+      await saveReview();
+      render();
+    };
+  });
+  document.querySelectorAll("[data-unsourced-ref]").forEach((b) => {
+    b.onclick = async () => {
+      const { analysis } = state;
+      const id = b.dataset.unsourcedRef;
+      const unsourced = analysis.unsourcedRefs || [];
+      b.disabled = true;
+      analysis.unsourcedRefs = unsourced.includes(id) ? unsourced.filter((ref) => ref !== id) : [...unsourced, id];
       state.humanApproved = false;
       await saveReview();
       render();

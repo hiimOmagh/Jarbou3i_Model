@@ -6,7 +6,7 @@ import {
 } from "./workspace-contract.js";
 import { canonicalAnalysis, normalizeAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
 import { projectReviewLedger } from "./review-ledger.js";
-import { sourceUrl } from "./mvp-gate.js";
+import { missingSourceIds, sourceUrl } from "./mvp-gate.js";
 
 const reviewStatuses = ["unverified", "verified", "waived", "disputed"];
 const sourceModes = ["none", "provided", "web"];
@@ -78,6 +78,8 @@ function openWorkspace(workspace) {
     const disposition = notes.get(note.id);
     if (disposition === "resolved" || disposition === "open") note.disposition = disposition;
   }
+  const unsourced = new Set(Array.isArray(review?.unsourced_refs) ? review.unsourced_refs : []);
+  analysis.unsourcedRefs = missingSourceIds(analysis).filter((id) => unsourced.has(id));
   return session(workspace, analysis, review?.approved === true,
     sourceModes.includes(review?.source_access) ? review.source_access : access || "web");
 }
@@ -94,6 +96,7 @@ function reviewSnapshot(active, approved) {
     evidence: active.analysis.evidence.map(({ id, status, url, proposedUrl, date, quote }) =>
       ({ id, status, url, proposedUrl, date, ...(typeof quote === "string" ? { quote } : {}) })),
     notes: active.analysis.notes.map(({ id, disposition }) => ({ id, disposition })),
+    ...(active.analysis.unsourcedRefs?.length ? { unsourced_refs: active.analysis.unsourcedRefs } : {}),
   };
 }
 
@@ -146,9 +149,11 @@ export function createWorkbenchWorkspaces({
       const localContent = local && canonicalStringify(local);
       const active = openWorkspace(workspace);
       // The bundle checksum establishes integrity. Review must happen on this device.
-      if (active.approved || active.analysis.evidence.some(({ status }) => status !== "unverified")) {
+      const resetStatuses = active.analysis.evidence.filter(({ status }) => status === "verified" || status === "waived");
+      if (active.approved || resetStatuses.length || active.analysis.unsourcedRefs.length) {
         active.approved = false;
-        for (const item of active.analysis.evidence) item.status = "unverified";
+        for (const item of resetStatuses) item.status = "unverified";
+        active.analysis.unsourcedRefs = [];
         active.workspace = {
           ...workspace,
           metadata: { ...workspace.metadata, workbench_review: reviewSnapshot(active, false) },

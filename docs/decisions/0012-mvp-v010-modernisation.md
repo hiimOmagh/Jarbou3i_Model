@@ -29,7 +29,8 @@ After prototype iterations `v1`–`v11` and an independent four-expert council a
    - Conceptual draft mode (`evidenceAccess = "none"` with 0 sources) displays a calm neutral status instead of red blockers while keeping Verified publication gated until real sources are verified by a human.
    - Verified export requires at least one source link verified by a human. This deliberately tightens prototype `v11`, which allowed sign-off with every source kept as an unsourced claim.
    - Saved work remains available through the existing workspace database and bundle contract. The v11 UI restores the last workspace and saves human review locally (decision d107).
-   - Re-importing `jarbou3i-workbench-analysis@1` from JSON or a workspace bundle starts with all evidence unverified. Bundle import also clears sign-off, so approval requires a new review on this device.
+   - Re-importing `jarbou3i-workbench-analysis@1` from JSON starts with all evidence unverified. Bundle import resets verified and waived sources to unverified, preserves disputes, and clears sign-off and missing-source waivers so approval requires a new review on this device.
+   - Unlike the `v11` prototype, a reference to a missing source blocks Verified export. In the Evidence tab, choose *“Keep as unsourced claim”* for that source ID to clear the check and save the decision with the review (decision d111).
    - Targeted 1-pass AI repair proposals attach `proposedUrl` only and never auto-verify; *"Keep as unsourced claim"* provides an explicit safe exit.
 
 ## Consequences

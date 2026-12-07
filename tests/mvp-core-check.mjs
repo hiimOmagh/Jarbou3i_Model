@@ -105,8 +105,16 @@ import ar from "../src/locales/ar.js";
   sourced.evidence[0].status = "verified";
   assert.equal(computeGate(sourced, false).mode, "eligible");
   assert.equal(computeGate(sourced, sourced).mode, "approved");
-  sourced.layers[0].records = [{ refs: ["missing"] }];
+  sourced.layers[0].records = [{ refs: ["E8", "E9"] }, { refs: ["E9"] }];
+  sourced.references = ["E9"];
+  assert.equal(computeGate(sourced).dangling, 2);
+  sourced.unsourcedRefs = ["E9"];
   assert.equal(computeGate(sourced, sourced).mode, "needs_check");
+  assert.equal(computeGate(sourced).dangling, 1);
+  sourced.unsourcedRefs = ["E8", "E9"];
+  assert.equal(computeGate(sourced).mode, "eligible");
+  sourced.evidence[0].status = "waived";
+  assert.equal(computeGate(sourced).mode, "needs_check");
 }
 
 // 4. Prompt builders (conceptual / supplied untrusted isolation / web / continue / repair).
@@ -162,7 +170,12 @@ import ar from "../src/locales/ar.js";
     analysis_lens: "strategic",
     language: "en",
     subject: { title: "Imported review" },
-    sources: [{ id: "E1", title: "Source", url: "https://example.org/report", quote: { en: "Excerpt" } }],
+    layers: [{ id: "interests", records: [{ id: "I1", refs: ["E1", "E9"] }] }],
+    sources: [
+      { id: "E1", title: "Source", url: "https://example.org/report", quote: { en: "Excerpt" } },
+      { id: "E2", title: "Waived source" },
+      { id: "E3", title: "Disputed source" },
+    ],
   };
   const workspace = await createWorkspace({
     analysis,
@@ -173,7 +186,12 @@ import ar from "../src/locales/ar.js";
     draft_checksum: workspace.working_draft.payload_checksum,
     source_access: "web",
     approved: true,
-    evidence: [{ id: "E1", status: "verified", url: "https://example.org/report" }],
+    unsourced_refs: ["E9"],
+    evidence: [
+      { id: "E1", status: "verified", url: "https://example.org/report" },
+      { id: "E2", status: "waived" },
+      { id: "E3", status: "disputed" },
+    ],
   };
   const bundle = await createWorkspaceBundle(workspace);
   for (const initial of [[], [workspace]]) {
@@ -183,7 +201,8 @@ import ar from "../src/locales/ar.js";
     const restored = await workspaces.restore(workspace.workspace_id);
     for (const active of [imported, restored]) {
       assert.equal(active.approved, false);
-      assert.deepEqual(active.analysis.evidence.map(({ status }) => status), ["unverified"]);
+      assert.deepEqual(active.analysis.unsourcedRefs, []);
+      assert.deepEqual(active.analysis.evidence.map(({ status }) => status), ["unverified", "unverified", "disputed"]);
       assert.equal(active.analysis.evidence[0].url, "https://example.org/report");
       assert.equal(active.analysis.evidence[0].quote.en, "Excerpt");
       assert.equal(computeGate(active.analysis, active.approved && active.analysis).mode, "needs_check");

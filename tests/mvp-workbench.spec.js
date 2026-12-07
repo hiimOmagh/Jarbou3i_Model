@@ -113,6 +113,52 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await expect(page.locator("#btnDlJson")).toBeEnabled();
   });
 
+  test("keeps a missing source reference as an unsourced claim across reload", async ({ page }) => {
+    await page.goto("./");
+    await page.locator("#langEn").click();
+    await page.locator("#inpAnswer").fill(JSON.stringify({
+      analysis_lens: "strategic",
+      language: "en",
+      subject: { title: "Port concession" },
+      layers: [{ id: "interests", records: [{ id: "I1", title: "Port revenue", refs: ["E1", "E9"] }] }],
+      sources: [{ id: "E1", title: "Port audit", url: "https://example.org/port-audit" }],
+    }));
+    await page.locator("#btnRunImport").click();
+
+    const showEvidence = () => page.getByRole("tab", { name: /^Evidence/ }).click();
+    const missing = page.locator(".j-ev-card").filter({ hasText: "E9" });
+    const signoff = page.locator("#btnSignoff");
+    await expect(page.getByRole("status").filter({ hasText: "Some references point to missing sources" })).toBeVisible();
+    await showEvidence();
+    await expect(missing.getByText("Source missing", { exact: true })).toBeVisible();
+
+    await page.locator('[data-ev-verify="E1"]').click();
+    await page.locator("#btnInspVerify").click();
+    await expect(page.locator(".j-glance-head .j-status")).toHaveText("Checks before verified export (1)");
+
+    await page.locator("#btnOpenRepair2").click();
+    await expect(page.locator("#repairDialog pre")).toContainText("E9");
+    await page.locator("#btnCancelRepair").click();
+    await page.locator("#btnGoP3").click();
+    await expect(signoff).toBeDisabled();
+
+    await page.locator("#phaseNav [data-phase='2']").click();
+    await page.locator("#tabCaseBtn").click();
+    await expect(page.locator(".j-record-actions").getByText("[E9] Source missing")).toBeVisible();
+    await expect(page.locator(".j-record-actions").getByRole("button", { name: /E9/ })).toHaveCount(0);
+    await showEvidence();
+    await missing.getByRole("button", { name: "Keep as unsourced claim" }).click();
+    await expect(missing.getByText("Unsourced claim", { exact: true })).toBeVisible();
+    await page.locator("#btnGoP3").click();
+    await expect(signoff).toBeEnabled();
+
+    await page.reload();
+    await showEvidence();
+    await expect(missing.getByText("Unsourced claim", { exact: true })).toBeVisible();
+    await page.locator("#btnGoP3").click();
+    await expect(signoff).toBeEnabled();
+  });
+
   test("supports Conceptual Analysis mode cleanly without forcing fake links", async ({ page }) => {
     await page.goto("./");
     await page.locator("#langEn").click();
