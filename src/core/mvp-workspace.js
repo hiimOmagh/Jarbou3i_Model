@@ -100,6 +100,11 @@ function reviewSnapshot(active, approved) {
   };
 }
 
+function workspaceContent({ repository_revision, metadata, ...workspace }) {
+  const { workbench_review, updated_at, ...contentMetadata } = metadata;
+  return canonicalStringify({ ...workspace, metadata: contentMetadata });
+}
+
 export function createWorkbenchWorkspaces({
   repository = createWorkspaceRepository({ backend: createIndexedDbWorkspaceBackend() }),
 } = {}) {
@@ -113,12 +118,14 @@ export function createWorkbenchWorkspaces({
   }
 
   return {
-    async restore(id) {
+    async restore(id, { fallback = true } = {}) {
       const selected = id ? await repository.get(id) : null;
       if (selected) return openWorkspace(selected);
+      if (!fallback) return null;
       const entries = await repository.list();
       const last = entries.find((entry) => entry.integrity_status === "verified");
-      return last ? openWorkspace(await repository.get(last.workspace_id)) : null;
+      const recent = last ? await repository.get(last.workspace_id) : null;
+      return recent ? openWorkspace(recent) : null;
     },
     async create(raw, analysis, sourceAccess, suppliedSources) {
       const { analysis_id, analysis_lens, language } = analysis;
@@ -146,8 +153,21 @@ export function createWorkbenchWorkspaces({
     async importBundle(bundle) {
       const workspace = await parseWorkspaceBundle(bundle);
       const local = await repository.get(workspace.workspace_id);
-      const localContent = local && canonicalStringify(local);
+      if (local) {
+        if (workspaceContent(local) !== workspaceContent(workspace)) {
+          const error = new Error("A different revision of this workspace is already saved on this device.");
+          error.code = "WORKSPACE_EXISTS";
+          throw error;
+        }
+        return {
+          ...openWorkspace(local),
+          ignoredBackupReview: canonicalStringify(local.metadata.workbench_review ?? null) !==
+            canonicalStringify(workspace.metadata.workbench_review ?? null),
+        };
+      }
+
       const active = openWorkspace(workspace);
+
       // The bundle checksum establishes integrity. Review must happen on this device.
       const resetStatuses = active.analysis.evidence.filter(({ status }) => status === "verified" || status === "waived");
       if (active.approved || resetStatuses.length || active.analysis.unsourcedRefs.length) {
@@ -160,17 +180,7 @@ export function createWorkbenchWorkspaces({
         };
       }
 
-      if (!local) {
-        active.workspace = await repository.create(active.workspace);
-      } else if (localContent === canonicalStringify(active.workspace)) {
-        active.workspace = local;
-      } else if (localContent === canonicalStringify(workspace)) {
-        active.workspace = await replaceReview(local, active.workspace.metadata.workbench_review);
-      } else {
-        const error = new Error("A different revision of this workspace is already saved on this device.");
-        error.code = "WORKSPACE_EXISTS";
-        throw error;
-      }
+      active.workspace = await repository.create(active.workspace);
       return active;
     },
     async bundle(active) {
@@ -179,8 +189,17 @@ export function createWorkbenchWorkspaces({
     },
     saveReview(active, approved) {
       const snapshot = reviewSnapshot(active, approved);
-      const write = active.pending.then(async () => {
-        active.workspace = await replaceReview(active.workspace, snapshot);
+      const write = active.pending.then(async (latest) => {
+        // All queued changes from the stale session share the same conflict result.
+        if (latest) return latest;
+        try {
+          active.workspace = await replaceReview(active.workspace, snapshot);
+        } catch (error) {
+          if (error.code !== "WRITE_CONFLICT") throw error;
+          const current = await repository.get(active.workspace.workspace_id);
+          if (!current) throw error;
+          return openWorkspace(current);
+        }
       });
       active.pending = write.catch(() => {});
       return write;

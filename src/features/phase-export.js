@@ -59,9 +59,9 @@ export function bindPhaseExportEvents(state, { $, t, loc, appVersion, render, sh
       if (computeGate(state.analysis, state.humanApproved).mode !== "eligible") return;
       state.humanApproved = state.analysis;
       signBtn.disabled = true;
-      await saveReview();
+      const saved = await saveReview();
       render();
-      showToast(t("signoffApproved"));
+      if (saved) showToast(t("signoffApproved"));
     };
   }
 

@@ -3,6 +3,7 @@
 import { LAYER_META, extractJsonTolerant } from "../core/mvp-parser.js";
 import { buildContinuePrompt, buildGeneratedPrompt } from "../core/mvp-prompts.js";
 import { escapeHtml } from "../core/mvp-export.js";
+import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
 
 export function renderPhaseAsk(state, { t, tt, loc }) {
@@ -305,6 +306,11 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
           ? { kind: "ok", title: t("savedToast"), msg: tt("importRecovered", { n: res.repairs }) }
           : null;
       } catch (error) {
+        if (error instanceof WorkspaceStorageError && error.code !== "WORKSPACE_EXISTS") {
+          state.importBanner = null;
+          showToast(t("workspaceSaveError"), "crit");
+          return;
+        }
         state.importBanner = { kind: "error", title: t("importErrTitle"), msg: t(
           error?.code === "WORKSPACE_EXISTS" ? "workspaceConflict" : "importErrBody",
         ) };
