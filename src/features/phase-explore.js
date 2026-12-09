@@ -48,10 +48,10 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
             return ev && ev.status !== "verified" && ev.status !== "waived";
           }).length;
           return `
-            <button class="j-map-station" type="button" data-map-layer="${escapeHtml(l.id)}" aria-pressed="${pressed}" style="--j-layer:${l.color};--j-vlen:${vLen}px">
-              <span class="j-map-name"><span>${l.num}.</span><span>${escapeHtml(loc(l.name))}</span></span>
+            <button class="j-map-station" type="button" data-map-layer="${escapeHtml(l.id)}" aria-pressed="${pressed}" style="--j-layer:${safeLayerColor(l.color)};--j-vlen:${vLen}px">
+              <span class="j-map-name"><span>${escapeHtml(l.num)}.</span><span>${escapeHtml(loc(l.name))}</span></span>
               <span class="j-map-track-row">
-                <span class="j-map-dot">${l.num}</span>
+                <span class="j-map-dot">${escapeHtml(l.num)}</span>
                 <span class="j-map-stretch" style="min-width:${stretchW}px"></span>
               </span>
               <span class="j-map-count">${escapeHtml(tt("recordCount", { n: l.records.length }))}${openRefs ? ` · <span class="j-map-check">${escapeHtml(tt("needsCheckChip", { n: openRefs }))}</span>` : ""}</span>
@@ -81,9 +81,9 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
         const recs = q ? l.records.filter((r) => `${r.id} ${loc(r.title)} ${loc(r.detail)}`.toLowerCase().includes(q)) : l.records;
         if (!recs.length) return "";
         return `
-          <section class="j-layer-section" style="--j-layer:${l.color}">
+          <section class="j-layer-section" style="--j-layer:${safeLayerColor(l.color)}">
             <div class="j-layer-head">
-              <span class="j-layer-badge">${l.num}</span>
+              <span class="j-layer-badge">${escapeHtml(l.num)}</span>
               <h3 class="j-title j-layer-title">${escapeHtml(loc(l.name))}</h3>
             </div>
             <div class="j-layer-track">
@@ -262,7 +262,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
       <div class="j-tabs" role="tablist">
         <button class="j-tab" role="tab" type="button" id="tabCaseBtn" aria-controls="exploreTabPanel" data-tab="case" aria-selected="${state.activeTab === "case"}">${escapeHtml(t("tabCase"))}</button>
         <button class="j-tab" role="tab" type="button" id="tabConnBtn" aria-controls="exploreTabPanel" data-tab="connections" aria-selected="${state.activeTab === "connections"}">${escapeHtml(t("tabConn"))}</button>
-        <button class="j-tab" role="tab" type="button" id="tabEvBtn" aria-controls="exploreTabPanel" data-tab="evidence" aria-selected="${state.activeTab === "evidence"}">${escapeHtml(t("tabEvidence"))}${evidenceCount}</button>
+        <button class="j-tab" role="tab" type="button" id="tabEvBtn" aria-controls="exploreTabPanel" data-tab="evidence" aria-selected="${state.activeTab === "evidence"}">${escapeHtml(t("tabEvidence"))}${escapeHtml(evidenceCount)}</button>
       </div>
       <div id="exploreTabPanel" role="tabpanel">${tabBody}</div>
     </section>`;

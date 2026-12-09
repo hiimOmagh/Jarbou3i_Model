@@ -7,7 +7,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   canonicalStringify,
   createWorkspace,
-  createWorkspaceBundle,
   sha256,
 } from "../src/core/workspace-contract.js";
 import {

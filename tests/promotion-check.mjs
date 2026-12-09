@@ -412,7 +412,6 @@ for (const tier of TIERS) for (const confidence of BIO_CONFIDENCE) for (const re
 }
 
 // ---- Fill: only empty or blank fields, never the claim or a judgement -----
-const FILLABLE = ["source_title", "source_url", "source_date"];
 function expectFilled(lens, before, after, source, excerpt, verifiedChosen, label) {
   const locator = lens === "strategic" ? "source_note" : "source_locator";
   const fromCase = { source_title: source.title, source_url: source.url, source_date: source.source_date, [locator]: excerpt.locator };

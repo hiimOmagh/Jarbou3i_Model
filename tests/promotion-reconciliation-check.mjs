@@ -360,7 +360,7 @@ if (process.argv.includes("--mutations")) {
     ["pointer validity capacity", " && [workspace.workspace_id, revision.revision_id, context.evidence_id].every(pointerIdOk)", ""],
     ["text-free basis", "basis_checksum: await basisCommitment(dossier, cryptoImpl)", "basis_checksum: await sha256(promotion.basis, cryptoImpl)"],
     ["receipt projection", "const context = { dossier_id,", "const context = { ...promotion, dossier_id,"],
-    ["legacy basis refusal", /if \(!context.basis_checksum\?\.startsWith[\s\S]*?continue;\r?\n    }/, ""],
+    ["legacy basis refusal", /if \(!context.basis_checksum\?\.startsWith[\s\S]*?continue;\r?\n {4}}/, ""],
     ["retired-only pruning", "excess > 0 && relevant.has(receipt) && retired.has(receipt)", "excess > 0 && relevant.has(receipt)"],
     ["receipt cap", /if \(excess > 0\) fail[^\n]+;/, ""],
     ["pruning enabled", "if (receipts.length >= PROMOTION_RECEIPT_LIMIT) {", "if (false) {"],

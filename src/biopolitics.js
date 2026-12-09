@@ -4492,9 +4492,6 @@ ${schema}${interchangeGuide}`;
     const explanationTypes = new Set(
       a.competing_explanations.map((item) => item.type),
     );
-    const explanationsWithFalsifiers = a.competing_explanations.filter(
-      (item) => arr(item.falsified_if).length,
-    ).length;
     const explanationsClassified = a.competing_explanations.filter(
       (item) =>
         filled(item.relevance) &&

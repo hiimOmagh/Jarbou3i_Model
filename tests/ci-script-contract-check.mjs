@@ -33,6 +33,7 @@ for (const gate of [
   "test:qa",
   "test:dependencies",
   "test:static",
+  "test:html-guard",
   "test:platform",
   "test:platform:services",
   "test:platform:runtime",
@@ -70,6 +71,9 @@ if (pkg.scripts?.["test:release-evidence:self-test"] !== "node tests/release-evi
 }
 if (pkg.scripts?.["build:pages"] !== "node scripts/build-pages-artifact.mjs") {
   fail("build:pages must execute the explicit deployment-artifact builder");
+}
+if (pkg.scripts?.["test:html-guard"] !== "node tests/html-escape-guard-check.mjs") {
+  fail("test:html-guard must execute the HTML escape guard");
 }
 if (pkg.scripts?.["test:ci:persistence-policy"] !== "node tests/browser-persistence-policy-check.mjs") {
   fail("test:ci:persistence-policy must execute the bounded browser persistence authority");
@@ -202,6 +206,7 @@ for (const token of [
   "cache: npm",
   "npm ci",
   "npm run test:ci:no-browser",
+  "npm run lint",
   "options: --user 1001",
   "npm run test:browser:core --",
   "--project=${{ matrix.project }}",
@@ -245,7 +250,7 @@ for (const retiredAction of [
 }
 // Cloudflare Pages owns production; CI must not publish a GitHub Pages mirror.
 for (const forbidden of [
-  /^  deploy-pages:/m,
+  /^ {2}deploy-pages:/m,
   /name:\s*Deploy accepted GitHub Pages build/,
   /actions\/(?:configure-pages|upload-pages-artifact|deploy-pages)@/,
   /pages:\s*write/,

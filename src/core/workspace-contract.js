@@ -1,6 +1,6 @@
 /* Versioned local-workspace contract. Canonical analysis revisions remain immutable. */
 
-import { canonicalStringify, sha256, WorkspaceContractError } from "./canonical-json.js";
+import { sha256, WorkspaceContractError } from "./canonical-json.js";
 export { canonicalStringify, sha256, WorkspaceContractError } from "./canonical-json.js";
 import { createResolutionLedger, verifyResolutionLedger } from "./resolution-ledger.js";
 
