@@ -48,6 +48,7 @@
 <link rel="modulepreload" href="src/features/phase-explore.js" />
 <link rel="modulepreload" href="src/features/phase-export.js" />
 <link rel="modulepreload" href="src/features/mvp-dialogs.js" />
+<link rel="modulepreload" href="src/features/older-research.js" />
 <link rel="modulepreload" href="src/lenses/strategic/adapter.js" />
 <link rel="modulepreload" href="src/lenses/biopolitical/adapter.js" />
 <link rel="preload" as="image" href="assets/jarbou3i-mascot-192.png" fetchpriority="high" />
@@ -90,6 +91,8 @@
               </div>
               <button class="j-btn" data-size="sm" id="btnMenuExample" type="button">تصفّح مثالًا جاهزًا</button>
               <div class="j-menu-sep" role="separator"></div>
+              <button class="j-btn j-older-research-menu" data-size="sm" data-variant="ghost" id="btnMenuOlderResearch" type="button" hidden>أبحاثك السابقة</button>
+              <button class="j-btn" data-size="sm" data-variant="ghost" id="btnMenuExportAll" type="button">تصدير كل مساحات العمل</button>
               <button class="j-btn" data-size="sm" data-variant="ghost" id="btnMenuCouncil" type="button">عن هذا الإصدار (0.1.0)</button>
               <div class="j-menu-version" id="tMenuVersion" dir="ltr">v0.1.0</div>
             </div>
@@ -115,6 +118,13 @@
           <div class="j-phase-summary" id="tPhaseSummary">سؤال واحد ← ردّ من مساعدك ← مراجعة موثّقة</div>
         </div>
       </nav>
+      <div class="j-older-research-notice" id="olderResearchNotice" hidden>
+        <p id="olderResearchNoticeText">أبحاثك السابقة ما زالت على هذا الجهاز.</p>
+        <div class="j-older-research-actions">
+          <button class="j-btn" data-size="sm" type="button" id="btnOlderResearchNoticeShow">اعرضها</button>
+          <button class="j-btn" data-size="sm" data-variant="ghost" type="button" id="btnOlderResearchNoticeDismiss">فهمت</button>
+        </div>
+      </div>
     </header>
 
     <main class="j-main" id="mainContent" tabindex="-1">
@@ -175,6 +185,25 @@
         <button class="j-btn" data-variant="primary" type="button" id="btnDoneCouncil">حسنًا</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="j-dialog j-dialog-wide" id="olderResearchDialog" aria-labelledby="olderResearchTitle" aria-describedby="olderResearchIntro">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <h2 class="j-title" id="olderResearchTitle">أبحاثك السابقة</h2>
+        <button class="j-btn" data-size="icon" type="button" id="btnCloseOlderResearch" aria-label="إغلاق">
+          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="j-dialog-body" tabindex="0">
+        <p id="olderResearchIntro">الأبحاث التي حفظها الإصدار السابق ما زالت على هذا الجهاز. احفظ كل بحث في ملف للاحتفاظ بنسخة منه.</p>
+        <ul class="j-older-research-list" id="olderResearchList" role="list"></ul>
+      </div>
+      <div class="j-dialog-foot">
+        <button class="j-btn" data-variant="primary" type="button" id="btnDoneOlderResearch">إغلاق</button>
+      </div>
+    </div>
+    <div class="j-toast" id="olderResearchToast" role="status" aria-live="polite" data-open="false"></div>
   </dialog>
 
   <dialog class="j-dialog" id="replaceExampleDialog" aria-labelledby="replaceExampleTitle" aria-describedby="replaceExampleBody">

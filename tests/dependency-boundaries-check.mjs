@@ -267,7 +267,16 @@ const baseline = {
     "src/ui/controls.js: document.activeElement"
   ],
   "loaders": [
-    "src/core/workspace-contract.js -> src/core/review-ledger.js"
+    "src/app.js -> src/biopolitics-integrity.js",
+    "src/app.js -> src/biopolitics-sample-i18n.js",
+    "src/app.js -> src/biopolitics-schema-validator.js",
+    "src/app.js -> src/biopolitics.js",
+    "src/app.js -> src/core/provenance.js",
+    "src/app.js -> src/strategic-integrity.js",
+    "src/app.js -> src/strategic-schema-validator.js",
+    "src/core/workspace-contract.js -> src/core/review-ledger.js",
+    "src/features/older-research.js -> src/core/paired-backup.js",
+    "src/features/older-research.js -> src/core/research-dossier.js"
   ]
 };
 function check(actual) {

@@ -159,7 +159,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     openDialog(replaceExample, trigger);
   }
 
-  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), replaceExample].forEach((dlg) => {
+  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), $("olderResearchDialog"), replaceExample].forEach((dlg) => {
     if (dlg) dlg.addEventListener("close", cleanupDialogClose);
   });
   replaceExample.addEventListener("close", () => {
@@ -183,5 +183,5 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
   const doneCouncil = $("btnDoneCouncil");
   if (doneCouncil) doneCouncil.onclick = () => $("councilDialog").close();
 
-  return { openInspector, openRepair, openCouncil, openReplaceExample };
+  return { openDialog, openInspector, openRepair, openCouncil, openReplaceExample };
 }

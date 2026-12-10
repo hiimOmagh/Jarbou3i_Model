@@ -223,6 +223,11 @@ export function createWorkspaceRepository({ backend, cryptoImpl } = {}) {
           error_code: entry.error_code,
         });
     },
+    // Read-only: every stored record exactly as saved, damaged or older ones
+    // included, so an export can carry what the checked list() leaves out.
+    async listRecords() {
+      return backend.list();
+    },
     async get(id) {
       const value = await backend.get(id);
       return value ? migrateWorkspace(value, { cryptoImpl }) : undefined;
