@@ -76,9 +76,94 @@ test("saves older research with its linked workspace and remembers the notice", 
   await expect(notice).toBeHidden();
 });
 
+test("opening older research from the menu marks the notice as seen", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#langEn").click();
+  await seedOlderResearch(page);
+  await page.reload();
+
+  const notice = page.locator("#olderResearchNotice");
+  await expect(notice).toBeVisible();
+  await page.locator("#btnMenu").click();
+  await page.locator("#btnMenuOlderResearch").click();
+  const dialog = page.getByRole("dialog", { name: "Your older research" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(notice).toBeHidden();
+
+  await page.reload();
+  await page.locator("#btnMenu").click();
+  await expect(page.locator("#btnMenuOlderResearch")).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
+test("dismissing the notice with Got it keeps it hidden after reload", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#langEn").click();
+  await seedOlderResearch(page);
+  await page.reload();
+
+  const notice = page.locator("#olderResearchNotice");
+  await notice.getByRole("button", { name: "Got it" }).click();
+  await expect(notice).toBeHidden();
+
+  await page.reload();
+  await page.locator("#btnMenu").click();
+  await expect(page.locator("#btnMenuOlderResearch")).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
+test("keeps older research hidden when the browser cannot list databases", async ({ page }) => {
+  await page.goto("./");
+  await seedOlderResearch(page);
+  expect((await readDatabaseVersions(page))[dossierDatabase]).toBe(1);
+  await page.addInitScript(() => {
+    Object.defineProperty(indexedDB, "databases", { value: undefined });
+  });
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.reload();
+
+  const notice = page.locator("#olderResearchNotice");
+  await expect(notice).toHaveAttribute("data-older-research-ready", "true");
+  await page.locator("#btnMenu").click();
+  await expect(page.locator("#btnMenuOlderResearch")).toBeHidden();
+  await expect(notice).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test("exporting all workspaces reports records that could not be checked", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#langEn").click();
+  const { workspace } = await seedOlderResearch(page);
+  const unreadableRecord = { workspace_id: "unreadable-workspace" };
+  await page.evaluate(async (record) => {
+    const { createIndexedDbWorkspaceBackend } = await import("./src/core/workspace-storage.js");
+    const backend = createIndexedDbWorkspaceBackend();
+    try {
+      await backend.put(record);
+    } finally {
+      backend.close();
+    }
+  }, unreadableRecord);
+
+  await page.locator("#btnMenu").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#btnMenuExportAll").click(),
+  ]);
+  const collection = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+  expect(collection.workspaces.map((bundle) => bundle.workspace)).toEqual([workspace]);
+  expect(collection.unreadable_records).toEqual([unreadableRecord]);
+  await expect(page.getByRole("status")).toContainText(
+    "Workspaces saved to the file (1). Kept as stored because they could not be checked (1).",
+  );
+});
+
 test("exporting all workspaces on a fresh profile leaves the dossier database absent", async ({ page }) => {
   await page.goto("./");
   await page.locator("#langEn").click();
+  await expect(page.locator("#olderResearchNotice")).toHaveAttribute("data-older-research-ready", "true");
   await page.locator("#btnMenu").click();
   await expect(page.locator("#btnMenuOlderResearch")).toBeHidden();
   const exportAll = page.locator("#btnMenuExportAll");

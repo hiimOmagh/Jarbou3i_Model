@@ -14,6 +14,7 @@ export default {
   councilBtn: "À propos de cette version (0.1.0)",
   exportAllBtn: "Exporter tous les espaces de travail",
   exportAllSaved: "Espaces de travail enregistrés dans un seul fichier ({count}).",
+  exportAllSavedWithUnreadable: "Espaces de travail enregistrés dans le fichier ({saved}). Les autres ont été ajoutés tels quels ({kept}), car ils n’ont pas pu être vérifiés.",
   exportAllEmpty: "Aucun espace de travail enregistré à exporter.",
   exportAllFailed: "Impossible d’exporter les espaces de travail enregistrés.",
   olderResearchTitle: "Vos recherches précédentes",

@@ -14,6 +14,7 @@ export default {
   councilBtn: "عن هذا الإصدار (0.1.0)",
   exportAllBtn: "تصدير كل مساحات العمل",
   exportAllSaved: "حُفظت مساحات العمل في ملف واحد ({count}).",
+  exportAllSavedWithUnreadable: "حُفظت مساحات العمل في الملف ({saved}). أُضيفت البقية كما كانت ({kept}) لتعذّر التحقق منها.",
   exportAllEmpty: "لا توجد مساحات عمل محفوظة لتصديرها.",
   exportAllFailed: "تعذّر تصدير مساحات العمل المحفوظة.",
   olderResearchTitle: "أبحاثك السابقة",

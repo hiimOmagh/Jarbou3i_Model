@@ -81,18 +81,24 @@ export function createOlderResearch({ $, t, tt, showToast, workspaces, settings,
       };
     });
     openDialog(dialog, trigger);
+    if (!noticeSeen) dismissNotice();
   }
 
   async function exportAll() {
     try {
       const collection = await workspaces.exportAll();
-      const count = collection.workspaces.length + collection.unreadable_records.length;
-      if (!count) {
+      const saved = collection.workspaces.length;
+      const kept = collection.unreadable_records.length;
+      if (!saved && !kept) {
         showToast(t("exportAllEmpty"));
         return;
       }
       downloadJson("jarbou3i-workspaces.json", collection);
-      showToast(tt("exportAllSaved", { count }));
+      if (kept) {
+        showToast(tt("exportAllSavedWithUnreadable", { saved, kept }), "warn");
+      } else {
+        showToast(tt("exportAllSaved", { count: saved }));
+      }
     } catch {
       showToast(t("exportAllFailed"), "crit");
     }
@@ -104,10 +110,7 @@ export function createOlderResearch({ $, t, tt, showToast, workspaces, settings,
     notice.hidden = true;
   }
 
-  $("btnOlderResearchNoticeShow").onclick = () => {
-    dismissNotice();
-    open();
-  };
+  $("btnOlderResearchNoticeShow").onclick = open;
   $("btnOlderResearchNoticeDismiss").onclick = () => {
     dismissNotice();
     trigger.focus();
@@ -123,11 +126,12 @@ export function createOlderResearch({ $, t, tt, showToast, workspaces, settings,
       backend = createIndexedDbDossierBackend();
       dossierRepository = createDossierRepository({ backend });
       entries = await dossierRepository.list();
+      renderChrome();
     } catch {
       dossierRepository?.close();
-      return;
+    } finally {
+      notice.dataset.olderResearchReady = "true";
     }
-    renderChrome();
   }
 
   return { open, exportAll, renderChrome, start };

@@ -14,6 +14,7 @@ export default {
   councilBtn: "About this version (0.1.0)",
   exportAllBtn: "Export all workspaces",
   exportAllSaved: "Workspaces saved to one file ({count}).",
+  exportAllSavedWithUnreadable: "Workspaces saved to the file ({saved}). Kept as stored because they could not be checked ({kept}).",
   exportAllEmpty: "No saved workspaces to export.",
   exportAllFailed: "Could not export the saved workspaces.",
   olderResearchTitle: "Your older research",
