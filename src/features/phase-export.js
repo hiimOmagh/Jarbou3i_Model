@@ -40,7 +40,7 @@ export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
     </div>`;
 }
 
-function downloadFile(filename, content, mimeType) {
+export function downloadFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
   const u = URL.createObjectURL(blob);
   const link = document.createElement("a");

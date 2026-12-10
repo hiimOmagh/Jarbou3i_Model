@@ -498,6 +498,17 @@ export async function linkAnalysis(dossier, reference, { clock = defaultClock, c
 const conflict = () => new WorkspaceStorageError("WRITE_CONFLICT", "Dossier changed in another browser context.");
 const exists = () => new DossierError("DOSSIER_EXISTS", "Dossier already exists.");
 
+// Opening a database creates it when it is missing, so this only lists the
+// names. Where the browser cannot list them, report it as missing.
+export async function dossierDatabaseExists({ indexedDB = globalThis.indexedDB } = {}) {
+  if (typeof indexedDB?.databases !== "function") return false;
+  try {
+    return (await indexedDB.databases()).some(({ name }) => name === DOSSIER_DATABASE_NAME);
+  } catch {
+    return false;
+  }
+}
+
 export function createIndexedDbDossierBackend({
   indexedDB = globalThis.indexedDB,
   databaseName = DOSSIER_DATABASE_NAME,

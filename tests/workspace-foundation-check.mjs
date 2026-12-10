@@ -14,6 +14,7 @@ import {
   createMemoryWorkspaceBackend,
   createWorkspaceRepository,
 } from "../src/core/workspace-storage.js";
+import { createWorkbenchWorkspaces } from "../src/core/mvp-workspace.js";
 import fs from "node:fs";
 
 const fail = (message) => {
@@ -143,5 +144,30 @@ const diagnosticRepository = createWorkspaceRepository({ backend: createMemoryWo
 const [diagnosticEntry] = await diagnosticRepository.list();
 assert(diagnosticEntry.integrity_status === "corrupt", "unverified workspace metadata was presented as healthy");
 assert(!diagnosticEntry.metadata, "corrupt workspace leaked unverified display metadata");
+
+// Main saved records without metadata.workbench_review. Include an older
+// format and a damaged record to exercise both collection export paths.
+const versionTwo = structuredClone(bioWorkspace);
+versionTwo.format_version = 2;
+delete versionTwo.resolution_ledger;
+const damaged = structuredClone(corruptStored);
+damaged.workspace_id = "damaged-workspace";
+const stored = [workspace, versionTwo, damaged];
+const collectionRepository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend(stored) });
+assert(!Object.hasOwn(workspace.metadata, "workbench_review"), "expected main-era metadata");
+assert(canonicalStringify(await collectionRepository.listRecords()) === canonicalStringify(stored), "raw listing changed stored records");
+const summaries = await collectionRepository.list();
+for (const record of [workspace, versionTwo]) {
+  const entry = summaries.find(({ workspace_id }) => workspace_id === record.workspace_id);
+  assert(entry?.integrity_status === "verified" && entry.metadata.title === record.metadata.title, "verified listing omitted main-era metadata");
+}
+const collection = await createWorkbenchWorkspaces({ repository: collectionRepository }).exportAll({ clock });
+assert(collection.artifact === "jarbou3i-workspace-collection" && collection.artifact_version === 1, "wrong collection format");
+assert(collection.workspaces.length === 2, "collection did not bundle both verified workspaces");
+const [currentExport, legacyExport] = await Promise.all(collection.workspaces.map((item) => parseWorkspaceBundle(item)));
+assert(canonicalStringify(currentExport) === canonicalStringify(workspace), "collection changed the current record");
+assert(legacyExport.workspace_id === versionTwo.workspace_id && legacyExport.format_version === WORKSPACE_FORMAT_VERSION, "collection did not migrate the legacy bundle");
+assert(canonicalStringify(collection.unreadable_records) === canonicalStringify([damaged]), "collection discarded or changed the damaged record");
+assert(canonicalStringify(await collectionRepository.listRecords()) === canonicalStringify(stored), "collection export wrote back to storage");
 
 console.log("Workspace contract, migration, portability, integrity, and repository checks passed.");

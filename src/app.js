@@ -14,6 +14,7 @@ import { bindPhaseAskEvents, renderPhaseAsk } from "./features/phase-ask.js";
 import { bindPhaseExploreEvents, renderPhaseExplore } from "./features/phase-explore.js";
 import { bindPhaseExportEvents, renderPhaseExport } from "./features/phase-export.js";
 import { createDialogsController } from "./features/mvp-dialogs.js";
+import { createOlderResearch } from "./features/older-research.js";
 
 const I18N = { ar, en, fr };
 const SETTINGS_KEY = "jarbou3i-model-settings";
@@ -96,18 +97,38 @@ function persistSettings() {
   PLATFORM.settings.update({ lang: state.uiLang, analysisLang: state.analysisLang, theme: state.theme });
 }
 
-let toastTimer = null;
+const toastTimers = new WeakMap();
 function showToast(msg, tone = "") {
-  const el = $("toast");
+  const el = $("olderResearchDialog").open ? $("olderResearchToast") : $("toast");
   if (!el) return;
   el.textContent = msg;
   el.dataset.open = "true";
   if (tone) el.dataset.tone = tone;
   else el.removeAttribute("data-tone");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
+  clearTimeout(toastTimers.get(el));
+  toastTimers.set(el, setTimeout(() => {
     el.dataset.open = "false";
-  }, 2600);
+  }, 2600));
+}
+
+let validatorPromise;
+function loadValidator() {
+  validatorPromise ??= (async () => {
+    await import("./biopolitics-schema-validator.js");
+    await import("./strategic-schema-validator.js");
+    await import("./biopolitics-sample-i18n.js");
+    await import("./core/provenance.js");
+    await import("./biopolitics.js");
+    const { biopoliticsIntegrity } = await import("./biopolitics-integrity.js");
+    const { validateStrategicAnalysis } = await import("./strategic-integrity.js");
+    return (payload, identity) => {
+      const result = identity.lens_id === "strategic"
+        ? validateStrategicAnalysis(payload)
+        : biopoliticsIntegrity.validateImport(payload);
+      return { valid: result.errors.length === 0 };
+    };
+  })();
+  return validatorPromise;
 }
 
 function copyText(value) {
@@ -158,6 +179,7 @@ function syncChrome() {
   $("btnThemeDark").tabIndex = state.theme === "dark" ? 0 : -1;
   $("btnMenuExample").textContent = t("exploreExampleBtn");
   $("btnMenuCouncil").textContent = t("councilBtn");
+  olderResearch.renderChrome();
   $("tMenuVersion").textContent = `v${metaVersion}`;
 
   $("tPhase1").textContent = t("phase1");
@@ -334,6 +356,9 @@ function render() {
 }
 
 dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview, showExample });
+const olderResearch = createOlderResearch({
+  $, t, tt, showToast, workspaces, settings: PLATFORM.settings, loadValidator, openDialog: dialogs.openDialog,
+});
 
 function setUiLanguage(lang) {
   state.uiLang = lang;
@@ -405,6 +430,17 @@ $("btnMenuCouncil").onclick = () => {
   $("btnMenu").setAttribute("aria-expanded", "false");
   dialogs.openCouncil($("btnMenu"));
 };
+$("btnMenuOlderResearch").onclick = () => {
+  $("displayMenu").hidden = true;
+  $("btnMenu").setAttribute("aria-expanded", "false");
+  olderResearch.open();
+};
+$("btnMenuExportAll").onclick = () => {
+  $("displayMenu").hidden = true;
+  $("btnMenu").setAttribute("aria-expanded", "false");
+  $("btnMenu").focus();
+  olderResearch.exportAll();
+};
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("displayMenu").hidden) {
@@ -426,3 +462,4 @@ PLATFORM.performance.measure("boot.initialize", () => {
   PLATFORM.renderer.renderAll();
   $("appShell").inert = false;
 });
+olderResearch.start();

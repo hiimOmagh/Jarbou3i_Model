@@ -2,7 +2,7 @@
 
 import { createIndexedDbWorkspaceBackend, createWorkspaceRepository } from "./workspace-storage.js";
 import {
-  canonicalStringify, createWorkspace, createWorkspaceBundle, parseWorkspaceBundle, WORKSPACE_BUNDLE_FORMAT,
+  canonicalStringify, createWorkspace, createWorkspaceBundle, migrateWorkspace, parseWorkspaceBundle, WORKSPACE_BUNDLE_FORMAT,
 } from "./workspace-contract.js";
 import { canonicalAnalysis, normalizeAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
 import { projectReviewLedger } from "./review-ledger.js";
@@ -12,6 +12,7 @@ const reviewStatuses = ["unverified", "verified", "waived", "disputed"];
 const sourceModes = ["none", "provided", "web"];
 
 export const isWorkspaceBundle = (value) => value.artifact === WORKSPACE_BUNDLE_FORMAT;
+export const WORKSPACE_COLLECTION_FORMAT = "jarbou3i-workspace-collection";
 
 function legacyVerification(workspace, payload) {
   const history = new Map(workspace.revisions.map((revision) => [revision.revision_id, revision.canonical_payload]));
@@ -118,6 +119,28 @@ export function createWorkbenchWorkspaces({
   }
 
   return {
+    repository,
+    // Read-only: every saved workspace in one file. Records that no longer
+    // check out are kept as stored, so the file loses nothing.
+    async exportAll({ clock = () => new Date().toISOString() } = {}) {
+      const records = await repository.listRecords();
+      const workspaces = [];
+      const unreadable_records = [];
+      for (const record of records) {
+        try {
+          workspaces.push(await createWorkspaceBundle(await migrateWorkspace(record), { clock }));
+        } catch {
+          unreadable_records.push(record);
+        }
+      }
+      return {
+        artifact: WORKSPACE_COLLECTION_FORMAT,
+        artifact_version: 1,
+        exported_at: clock(),
+        workspaces,
+        unreadable_records,
+      };
+    },
     async restore(id, { fallback = true } = {}) {
       const selected = id ? await repository.get(id) : null;
       if (selected) return openWorkspace(selected);
