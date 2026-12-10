@@ -9,7 +9,6 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { checkDeployedOrigins, readExpectedHeaders } from "../scripts/check-deployed-origins.mjs";
 
-const origin = "https://jarbou3i-model.pages.dev/";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const version = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url))).version;

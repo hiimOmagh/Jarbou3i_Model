@@ -52,6 +52,7 @@ export function decodeFileBytes(bytes) {
 }
 
 // Line ends are one kind; a NUL or another binary control means this is not text.
+// eslint-disable-next-line no-control-regex -- Binary inputs are identified by their control characters.
 const BINARY = /[\u0000-\u0008\u000B\u000E-\u001F\u007F]/;
 const lineEnds = (text) => text.replace(/\r\n?/g, "\n");
 

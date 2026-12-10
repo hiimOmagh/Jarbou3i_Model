@@ -1,0 +1,8 @@
+src/*-schema-validator.js
+node_modules/
+build/
+playwright-report/
+test-results*/
+prototypes/
+attempt-results/
+*-local/

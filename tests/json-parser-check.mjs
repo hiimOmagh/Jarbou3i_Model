@@ -277,8 +277,8 @@ if (!parser.continuesAnswer(cutAfterEarlyClose, '2},"e":3}')) {
 // it is finished: a stray quote, not a cut, leaves it seeming to end inside a
 // string, so it is offered a repair rather than a continue prompt.
 for (const finished of [
-  '```json\n{"a":"a 5\" screen","b":[1,2]}\n```',
-  '```json\n{"a":"a 5\" screen","b":[1,2]}\n```\nHope this helps!',
+  '```json\n{"a":"a 5" screen","b":[1,2]}\n```',
+  '```json\n{"a":"a 5" screen","b":[1,2]}\n```\nHope this helps!',
   // Also when more nesting follows the stray quote, compact or pretty-printed.
   '```json\n{"subject":{"title":"A 5" screen","context":"x"},"items":[{"id":1}]}\n```',
   '```json\n{\n  "subject": {\n    "title": "A 5" screen",\n    "context": "x"\n  },\n  "items": [\n    {"id": 1}\n  ]\n}\n```',

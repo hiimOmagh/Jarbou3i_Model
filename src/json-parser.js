@@ -347,14 +347,14 @@
       });
     const restoreOpener = (text) => {
       const answer = stripBom(text);
-      const firstMember = /^"(?:[^"\\]|\\.)*"\s*:\s*(?:["{\[\d-]|true\b|false\b|null\b)/;
+      const firstMember = /^"(?:[^"\\]|\\.)*"\s*:\s*(?:["{[\d-]|true\b|false\b|null\b)/;
       if (!firstMember.test(answer) || opensAnswer(answer)) return null;
       restoredTexts.add(`{${answer}`);
       return `{${answer}`;
     };
     // The answer may also follow lines of prose with no quote or bracket
     // ("Sure!", "Here is the analysis:").
-    const restored = restoreOpener(askedForm ?? raw.replace(/^(?:(?!```)[^"{}\[\]\r\n]*\r?\n)+/, ""));
+    const restored = restoreOpener(askedForm ?? raw.replace(/^(?:(?!```)[^"{}[\]\r\n]*\r?\n)+/, ""));
     const whole = restored ?? raw;
     const openerRepair = (text) =>
       restoredTexts.has(text) ? [{ code: "ROOT_OPENER_RESTORED", count: 1 }] : [];
@@ -485,7 +485,7 @@
     // An unfenced reply may open with a line of prose ("Here is the rest:"). A
     // fragment of the answer never has a first line ending in a colon with no
     // quote or bracket on it.
-    const leadIn = /^[^"{}\[\]\r\n]*\p{L}[^"{}\[\]\r\n]*:[ \t]*\r?\n/u;
+    const leadIn = /^[^"{}[\]\r\n]*\p{L}[^"{}[\]\r\n]*:[ \t]*\r?\n/u;
     const fenced = /```(?:[a-zA-Z]+(?=\s))?[ \t]*\r?\n?([\s\S]*?)(?:\r?\n?```|$)/.exec(reply);
     const opened = join(fenced ? fenced[1] : reply.replace(leadIn, ""));
     // An untagged first fence after text with a quote or bracket may instead
@@ -498,7 +498,7 @@
     // before closing its block.
     const firstFence = /```([a-zA-Z]*)/.exec(reply);
     const beforeFence = firstFence ? reply.slice(0, firstFence.index) : "";
-    if (!firstFence || firstFence[1] || !/["{}\[\]]/.test(beforeFence) || /:\s*$/.test(beforeFence)) {
+    if (!firstFence || firstFence[1] || !/["{}[\]]/.test(beforeFence) || /:\s*$/.test(beforeFence)) {
       return opened;
     }
     const closed = join(beforeFence.replace(leadIn, ""));

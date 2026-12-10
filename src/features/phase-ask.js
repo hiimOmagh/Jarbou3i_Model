@@ -2,7 +2,7 @@
 
 import { LAYER_META, extractJsonTolerant } from "../core/mvp-parser.js";
 import { buildContinuePrompt, buildGeneratedPrompt } from "../core/mvp-prompts.js";
-import { escapeHtml } from "../core/mvp-export.js";
+import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
 
@@ -52,8 +52,8 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
         <span class="j-label">${escapeHtml(t("starterTitle"))}</span>
         <div class="j-starter-grid">
           ${TOPIC_STARTERS.map((st) => `
-            <button type="button" class="j-starter-item" data-starter-id="${escapeHtml(st.id)}" style="--j-line-color:${st.color}">
-              <span class="j-starter-meta"><span class="j-starter-ring"></span><span>${escapeHtml(st.lens === "strategic" ? t("lensStrategic") : t("lensBio"))} · ${st.stations}</span></span>
+            <button type="button" class="j-starter-item" data-starter-id="${escapeHtml(st.id)}" style="--j-line-color:${safeLayerColor(st.color)}">
+              <span class="j-starter-meta"><span class="j-starter-ring"></span><span>${escapeHtml(st.lens === "strategic" ? t("lensStrategic") : t("lensBio"))} · ${escapeHtml(st.stations)}</span></span>
               <strong>${escapeHtml(loc(st.title))}</strong>
               <span class="j-starter-ctx">${escapeHtml(loc(st.context))}</span>
             </button>
@@ -82,7 +82,7 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
           <h2 class="j-headline j-sec-head">${escapeHtml(t("step1Heading"))}</h2>
           <div class="j-field">
             <label for="inpTopic">${escapeHtml(t("topicLabel"))}</label>
-            <input class="j-input" id="inpTopic" type="text" value="${escapeHtml(state.topic)}" placeholder="${escapeHtml(t("topicPh"))}" aria-invalid="${state.topicError}" />
+            <input class="j-input" id="inpTopic" type="text" value="${escapeHtml(state.topic)}" placeholder="${escapeHtml(t("topicPh"))}" aria-invalid="${Boolean(state.topicError)}" />
             ${state.topicError ? `<div class="j-error-text" role="alert">${ICONS.alert}<span>${escapeHtml(t("topicErr"))}</span></div>` : ""}
           </div>
 
@@ -171,7 +171,7 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
           <h2 class="j-title j-sec-subhead">${escapeHtml(t("step3Heading"))}</h2>
           <div class="j-field">
             <label class="j-sr-only" for="inpAnswer">${escapeHtml(t("step3Heading"))}</label>
-            <textarea class="j-input j-textarea j-code" id="inpAnswer" rows="6" dir="${answerDir}" placeholder="${escapeHtml(t("importPh"))}">${escapeHtml(state.answerText)}</textarea>
+            <textarea class="j-input j-textarea j-code" id="inpAnswer" rows="6" dir="${escapeHtml(answerDir)}" placeholder="${escapeHtml(t("importPh"))}">${escapeHtml(state.answerText)}</textarea>
           </div>
           ${bannerHtml}
           <div class="j-btn-row"><button class="j-btn" data-variant="primary" type="button" id="btnRunImport" ${state.importing ? "disabled" : ""}><span>${escapeHtml(t("importBtn"))}</span>${ICONS.arrow}</button></div>

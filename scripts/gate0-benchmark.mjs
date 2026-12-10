@@ -9,18 +9,6 @@ const KIT = path.join(ROOT, "docs", "benchmarks", "gate-0");
 const MANIFEST_PATH = path.join(KIT, "case-manifest.json");
 const SCHEMA_PATH = path.join(KIT, "trial-record.schema.json");
 const TASK_IDS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7"];
-const EVENT_TYPES = [
-  "navigation_reversal",
-  "duplicate_entry",
-  "import_rejection",
-  "import_correction",
-  "unsupported_claim_detected",
-  "broken_locator_detected",
-  "recovery_attempt",
-  "recovery_success",
-  "clarification_request",
-  "publication_state_error",
-];
 const COMPREHENSION_KEYS = [
   "confidence_state",
   "verification_state",

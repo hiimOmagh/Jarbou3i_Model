@@ -83,16 +83,6 @@ import { biopolitics } from "./biopolitics.js";
     return path.split(".").reduce((current, key) => current?.[key], value);
   }
 
-  function setPath(value, path, next) {
-    const keys = path.split(".");
-    let current = value;
-    keys.slice(0, -1).forEach((key) => {
-      if (!isObject(current[key])) current[key] = {};
-      current = current[key];
-    });
-    current[keys.at(-1)] = next;
-  }
-
   function slug(value) {
     const normalized = text(value)
       .normalize("NFKD")

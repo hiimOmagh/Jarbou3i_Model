@@ -150,7 +150,6 @@ import { biopolitics } from "./biopolitics.js";
     try { return ["http:", "https:"].includes(new URL(String(value || "")).protocol); }
     catch { return false; }
   };
-  const valueHtml = (value) => `<span>${escapeHtml(humanize(value))}</span>`;
 
   function renderText(value, currentGraph) {
     const activeGraph = currentGraph || graph;
@@ -316,14 +315,15 @@ import { biopolitics } from "./biopolitics.js";
     const identity = `<section class="j-insp-sec" data-inspection-section="identity"><h3>${escapeHtml(copy.identity)}</h3><dl class="j-insp-facts">${fact(copy.type, graph.typeLabel(node.type))}${fact(copy.pillar, inspection.pillar, { code: true })}${fact(copy.canonicalId, inspection.canonicalId, { raw: true })}${fact(copy.confidence, inspection.confidence, { code: true })}${permanentLink}</dl></section>`;
     // A section the record leaves empty is named once here, not repeated as a note each.
     const parts = [
-      [copy.provenance, provenanceHtml(inspection, copy)], [copy.evidence, evidenceHtml(inspection, copy)],
-      [copy.evidenceTrail, relationshipEvidenceHtml(inspection, copy)], [copy.connections, connections],
+      provenanceHtml(inspection, copy), evidenceHtml(inspection, copy),
+      relationshipEvidenceHtml(inspection, copy), connections,
     ];
-    const missing = parts.filter(([, html]) => !html).map(([name]) => name);
+    const missing = [copy.provenance, copy.evidence, copy.evidenceTrail, copy.connections]
+      .filter((_, index) => !parts[index]);
     const missingNote = missing.length
       ? `<p class="j-note" data-tone="idle" data-inspection-missing>${escapeHtml(`${copy.unavailable}${lang === "fr" ? " :" : ":"} ${missing.join(" · ")}`)}</p>`
       : "";
-    rootElement.querySelector("#referenceInspectorBody").innerHTML = `${inspection.summary && inspection.summary !== inspection.label ? `<p class="j-insp-summary">${escapeHtml(biopolitics.displayCode?.(lang, inspection.summary) ?? inspection.summary)}</p>` : ""}${identity}${missingNote}${parts.map(([, html]) => html).join("")}${auditHtml(inspection, copy)}${occurrencesHtml(inspection, copy)}`;
+    rootElement.querySelector("#referenceInspectorBody").innerHTML = `${inspection.summary && inspection.summary !== inspection.label ? `<p class="j-insp-summary">${escapeHtml(biopolitics.displayCode?.(lang, inspection.summary) ?? inspection.summary)}</p>` : ""}${identity}${missingNote}${parts.join("")}${auditHtml(inspection, copy)}${occurrencesHtml(inspection, copy)}`;
     const openButton = rootElement.querySelector("#referenceOpenRecord");
     openButton.textContent = copy.open;
     openButton.dataset.referenceOpenRecord = node.id;

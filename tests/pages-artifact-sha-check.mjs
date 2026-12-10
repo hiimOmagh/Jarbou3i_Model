@@ -27,7 +27,7 @@ try {
     assert.equal(result.status, 0, result.stderr);
     const built = fs.readFileSync(path.join(fixture, "build/pages/_headers"), "utf8");
     assert.match(built, new RegExp(`^  X-Release-SHA: ${expected}$`, "m"));
-    assert.equal(built.replace(/^  X-Release-SHA: [a-f0-9]{40}\r?\n?/m, ""), headers.endsWith("\n") ? headers : `${headers}\n`);
+    assert.equal(built.replace(/^ {2}X-Release-SHA: [a-f0-9]{40}\r?\n?/m, ""), headers.endsWith("\n") ? headers : `${headers}\n`);
     assert.equal(fs.readFileSync(path.join(fixture, "_headers"), "utf8"), headers);
     console.log(`PASS artifact ${label}, original CSP and tracked headers unchanged`);
   }
