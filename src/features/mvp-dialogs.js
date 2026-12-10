@@ -137,20 +137,15 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     $("btnDoneCouncil").textContent = t("okBtn");
     $("councilBody").innerHTML = `
       <div class="j-note" data-tone="signal">
-        <strong>MVP v0.1.0 Consensus (4-Expert Council Audit)</strong>
-        <p class="j-sec-note">Built from independent audits by Product/MVP, Transit UX/A11y, AI Reliability, and Principal Architecture experts.</p>
+        <p class="j-sec-note">${escapeHtml(t("councilIntro"))}</p>
       </div>
-      <h3 class="j-title j-council-h3">1. Product &amp; AI Reliability Fixes</h3>
+      <h3 class="j-title j-council-h3">${escapeHtml(t("councilDoneH"))}</h3>
       <ul class="j-council-list">
-        <li><strong>Single 3-Step Model:</strong> Ask &rarr; Explore &rarr; Export (streamlined MVP without competing rails, command palette, or legacy modal clutter).</li>
-        <li><strong>Tolerant Parser + Normalization:</strong> Handles fenced <code>json</code> blocks, prose wrappers, trailing commas, comments, and truncation across Strategic &amp; Biopolitics schemas.</li>
-        <li><strong>Honest Gate + Conceptual Mode:</strong> Conceptual mode (<code>SOURCE_MODE=conceptual</code>) shows a calm neutral status; AI patches attach <em>proposed</em> URLs only (human verification required); added <em>Keep as unsourced claim</em> safe exit; full-layer Working Draft export always available.</li>
+        ${["councilDone1", "councilDone2", "councilDone3"].map((k) => `<li>${escapeHtml(t(k))}</li>`).join("")}
       </ul>
-      <h3 class="j-title j-council-h3">2. SemVer &amp; Architecture Roadmap</h3>
+      <h3 class="j-title j-council-h3">${escapeHtml(t("councilNextH"))}</h3>
       <ul class="j-council-list">
-        <li><strong>0.1.0 (Reset Epoch):</strong> Retire experimental <code>2.1.0-alpha.58</code> while keeping internal contracts (<code>strategic-analysis-v1@1.1.0</code>, <code>biopolitical-training-map-v2@2.1.0</code>, IndexedDB <code>format_version: 3</code>) frozen.</li>
-        <li><strong>Zero Dependency Cycles:</strong> Broke the <code>workspace-contract &lt;-&gt; resolution-transaction</code> SCC via <code>resolution-ledger.js</code> and migrated overlays to native <code>&lt;dialog&gt;</code> + <code>inert</code>.</li>
-        <li><strong>1.0.0 (Validated Release):</strong> Complete GATE-0 human trials, native AR/FR wording reviews, and screen-reader sign-off.</li>
+        ${["councilNext1", "councilNext2"].map((k) => `<li>${escapeHtml(t(k))}</li>`).join("")}
       </ul>`;
     openDialog($("councilDialog"), trigger);
   }
