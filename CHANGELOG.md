@@ -22,6 +22,9 @@
 
 ### Fixed
 
+- Block Verified export when a reference inside the analysis points to a missing item, or to an ID used more than once. The check covers every reference type in both lens formats, runs again on each change, and lists what to correct. Drafts still open, export, and back up as before.
+- Keep *"Keep as unsourced claim"* from clearing the Verified export gate in any format. Claims without a required source, and files with no readable claim, block Verified export; the choice persists and draft export remains available.
+- Show "Not provided" when a source has no study design, limitations, or counter-evidence, instead of stock sentences that read like supplied information.
 - Restore the selected workspace before enabling the workbench controls. Local evidence review, notes, and sign-off survive reloads.
 - Require a human-verified web source and resolvable evidence references before Verified publication. Preserve valid canonical JSON imports and label compact exports as Workbench JSON.
 - Calm Conceptual Draft gate verdict in Strategic and Biopolitics overviews and exported HTML reports when an analysis is generated under `evidenceAccess = "none"` with unsourced placeholder evidence, preserving strict publication blocking until real sources and human verification exist.

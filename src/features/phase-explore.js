@@ -5,6 +5,20 @@ import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
 
+export function renderBrokenReferences(gate, t) {
+  if (!gate.broken.length) return "";
+  return `<div class="j-note" data-tone="warn" role="status" id="brokenReferences">
+      <p>${escapeHtml(t("brokenRefsNotice"))}</p>
+      <ul>${gate.broken.map(({ path, reference }) =>
+        `<li><bdi class="j-code" dir="ltr">${escapeHtml(path)}${reference ? ` → ${escapeHtml(reference)}` : ""}</bdi></li>`).join("")}</ul>
+    </div>`;
+}
+
+export function renderUnsourcedClaims(gate, t, loc) {
+  if (!gate.unsourced?.length) return "";
+  return `<div class="j-note" data-tone="warn" role="status" id="unsourcedClaims"><p>${escapeHtml(t("unsourcedClaimsNotice"))}</p><ul>${gate.unsourced.map(({ id, title }) => `<li dir="auto">${escapeHtml([id, loc(title)].filter(Boolean).join(": "))}</li>`).join("")}</ul></div>`;
+}
+
 export function renderPhaseExplore(state, { t, tt, loc }) {
   if (!state.analysis) {
     return `<section class="j-card"><p class="j-sec-note">${escapeHtml(t("welcomeSub"))}</p><button class="j-btn" data-variant="primary" type="button" id="btnBackP1">${escapeHtml(t("phase1"))}</button></section>`;
@@ -14,15 +28,16 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
   const gate = computeGate(a, state.humanApproved);
   const conceptual = gate.mode === "conceptual";
   const missing = conceptual ? [] : missingSourceIds(a);
-  const unsourced = new Set(a.unsourcedRefs);
-  const openMissing = missing.filter((id) => !unsourced.has(id)).length;
-  const canRepair = gate.unverified + gate.disputed + openMissing > 0;
-  const evidenceChecks = gate.unverified + gate.disputed + gate.openNotes + openMissing;
+  const unsourced = new Set(gate.waivable ? a.unsourcedRefs : []);
+  const openMissing = gate.dangling ?? 0;
+  // The repair prompt skips what the user chose to keep without a source.
+  const canRepair = gate.unverified + gate.disputed + missing.filter((id) => !unsourced.has(id)).length > 0;
+  const evidenceChecks = gate.unverified + gate.waived + gate.disputed + gate.openNotes + openMissing;
   const evidenceCount = !conceptual || gate.openNotes > 0 ? ` (${evidenceChecks})` : "";
   const isBio = a.layers.length > 6;
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
-  const checks = gate.unverified + gate.disputed + gate.openNotes + (gate.dangling ?? 0);
+  const checks = gate.unverified + gate.waived + gate.disputed + gate.openNotes + openMissing + gate.broken.length + gate.unsourced.length;
   let statusText = t(`status_${gate.mode}`);
   if (gate.mode === "needs_check") {
     statusText = checks ? tt("status_needs_check", { n: checks }) : t("status_needs_verified_source");
@@ -45,7 +60,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
           const refs = [...new Set(l.records.flatMap((r) => r.refs || []))];
           const openRefs = refs.filter((eid) => {
             const ev = a.evidence.find((x) => x.id === eid);
-            return ev && ev.status !== "verified" && ev.status !== "waived";
+            return ev && ev.status !== "verified";
           }).length;
           return `
             <button class="j-map-station" type="button" data-map-layer="${escapeHtml(l.id)}" aria-pressed="${pressed}" style="--j-layer:${l.color};--j-vlen:${vLen}px">
@@ -119,7 +134,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     a.layers.forEach((l) => l.records.forEach((r) => { recIndex[r.id] = { layer: l, rec: r }; }));
     const isGap = (c) => [...(recIndex[c.from]?.rec.refs || []), ...(recIndex[c.to]?.rec.refs || [])].some((eid) => {
       const ev = a.evidence.find((x) => x.id === eid);
-      return !ev || (ev.status !== "verified" && ev.status !== "waived");
+      return !ev || ev.status !== "verified";
     });
     const conns = (a.connections || []).filter((c) => state.connFilter === "all" || isGap(c));
     tabBody = `
@@ -170,11 +185,12 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
               <details class="j-more-opts j-ev-details">
                 <summary>${ICONS.chevDown}<span>${escapeHtml(t("evDetailsToggle"))}</span></summary>
                 <dl class="j-ev-facts">
-                  <div><dt>${escapeHtml(t("designLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.design))}</dd></div>
-                  <div><dt>${escapeHtml(t("limitsLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.limits))}</dd></div>
-                  <div><dt>${escapeHtml(t("counterLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.counter))}</dd></div>
+                  <div><dt>${escapeHtml(t("designLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.design) || t("notProvided"))}</dd></div>
+                  <div><dt>${escapeHtml(t("limitsLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.limits) || t("notProvided"))}</dd></div>
+                  <div><dt>${escapeHtml(t("counterLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.counter) || t("notProvided"))}</dd></div>
                 </dl>
               </details>
+              ${ev.status !== "verified" ? `<p class="j-sec-note">${escapeHtml(t("unsourcedChoiceNote"))}</p>` : ""}
               <div class="j-btn-row">
                 ${ev.status !== "verified" ? `<button class="j-btn" data-size="sm" data-variant="primary" type="button" data-ev-verify="${escapeHtml(ev.id)}">${escapeHtml(t("verifyBtn"))}</button>` : ""}
                 ${ev.status !== "waived" && ev.status !== "verified" ? `<button class="j-btn" data-size="sm" type="button" data-ev-act="${escapeHtml(ev.id)}:waived">${escapeHtml(t("waiveBtn"))}</button>` : ""}
@@ -195,9 +211,12 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
                   ${kept ? `<span class="j-chip">${escapeHtml(t("ev_waived"))}</span>` : ""}
                 </div>
               </div>
-              <div class="j-btn-row">
+              ${gate.waivable ? `<p class="j-sec-note">${escapeHtml(t("unsourcedChoiceNote"))}</p>` : ""}
+              ${gate.waivable
+                ? `<div class="j-btn-row">
                 <button class="j-btn" data-size="sm" type="button" data-unsourced-ref="${escapeHtml(id)}">${escapeHtml(t(kept ? "reopenBtn" : "waiveBtn"))}</button>
-              </div>
+              </div>`
+                : `<p class="j-sec-note">${escapeHtml(t("missingSourceFix"))}</p>`}
             </article>`;
         }).join("")}
       </div>
@@ -235,6 +254,8 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     ${openMissing
       ? `<div class="j-note" data-tone="warn" role="status"><span>${escapeHtml(t("missingSourcesNotice"))}</span></div>`
       : ""}
+    ${renderBrokenReferences(gate, t)}
+    ${renderUnsourcedClaims(gate, t, loc)}
 
     <section class="j-card" data-tone="${statusTone}">
       <div class="j-glance-head">

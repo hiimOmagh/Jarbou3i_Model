@@ -85,7 +85,7 @@ import ar from "../src/locales/ar.js";
   const sourced = normalizeAnalysis({
     analysis_lens: "strategic",
     subject: { title: "Sourced" },
-    layers: [],
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1"] }] }],
     sources: [{ id: "E1", title: "UNCTAD report", url: "https://unctad.org/report" }],
   }, { sourceAccess: "web" });
   assert.equal(computeGate(sourced, false).mode, "needs_check");
@@ -110,9 +110,9 @@ import ar from "../src/locales/ar.js";
   assert.equal(computeGate(sourced).dangling, 2);
   sourced.unsourcedRefs = ["E9"];
   assert.equal(computeGate(sourced, sourced).mode, "needs_check");
-  assert.equal(computeGate(sourced).dangling, 1);
+  assert.equal(computeGate(sourced).dangling, 2);
   sourced.unsourcedRefs = ["E8", "E9"];
-  assert.equal(computeGate(sourced).mode, "eligible");
+  assert.equal(computeGate(sourced).mode, "needs_check");
   sourced.evidence[0].status = "waived";
   assert.equal(computeGate(sourced).mode, "needs_check");
 }
@@ -142,14 +142,20 @@ import ar from "../src/locales/ar.js";
     layers: [{ id: "interests", num: 1, name: { ar: "المصالح" }, records: [{ id: "I1", title: "T", detail: "</script><script>x()" }] }],
     evidence: [
       { id: "E1", title: "Bad \"Title\"", url: "https://example.org/?a=1&b=2", status: "verified" },
-      { id: "E2", title: "Invalid URL", url: "javascript:alert(1)", status: "unverified" },
+      { id: "E2", title: "Invalid URL", url: "javascript:alert(1)", status: "waived" },
     ],
     notes: [],
   };
   const gate = computeGate(malicious, malicious);
   const t = (k) => ar[k] || k;
   const loc = (v) => (v && typeof v === "object" ? v.ar || v.en || "" : v || "");
-  const html = buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc, appVersion: "0.1.0" });
+  assert.throws(() => buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc }));
+  // The same text in a valid analysis must be safe in the Verified report too.
+  const valid = { ...malicious, evidence: [malicious.evidence[0]], layers: [{ ...malicious.layers[0], records: [{ ...malicious.layers[0].records[0], refs: ["E1"] }] }] };
+  const verifiedHtml = buildExportReportHtml({ analysis: valid, gate: computeGate(valid, valid), verified: true, t, loc, appVersion: "0.1.0" });
+  assert.ok(!verifiedHtml.includes("<script>alert(1)</script>"));
+  assert.ok(!verifiedHtml.includes("</script><script>x()"));
+  const html = buildExportReportHtml({ analysis: malicious, gate, verified: false, t, loc, appVersion: "0.1.0" });
   assert.ok(!html.includes("<script>alert(1)</script>"), "HTML title injected raw script tag");
   assert.ok(!html.includes("</script><script>x()"), "embedded script close tag escaped improperly");
   assert.ok(html.includes("\\u003c/script\\u003e"), "safeJsonForScript did not escape embedded script closing tag");
@@ -163,16 +169,17 @@ import ar from "../src/locales/ar.js";
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
 }
 
-// 6. Re-importing a backup of this device's own review keeps its sign-off.
-{
+// 6. Local review survives backup import, and its sign-off returns only if every source is verified.
+for (const [second, approved] of [["verified", true], ["waived", false]]) {
   const raw = {
     analysis_id: "local-review",
     analysis_lens: "strategic",
     language: "en",
     subject: { title: "Local review" },
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1", "E2"] }] }],
     sources: [
       { id: "E1", title: "Source", url: "https://example.org/report" },
-      { id: "E2", title: "Waived source" },
+      { id: "E2", title: "Second source", url: "https://example.org/second" },
     ],
   };
   const analysis = normalizeAnalysis(raw, { sourceAccess: "web" });
@@ -181,7 +188,7 @@ import ar from "../src/locales/ar.js";
   const active = await workspaces.create(raw, analysis, "web", []);
   const olderBundle = await workspaces.bundle(active);
   active.analysis.evidence[0].status = "verified";
-  active.analysis.evidence[1].status = "waived";
+  active.analysis.evidence[1].status = second;
   await workspaces.saveReview(active, true);
   const bundle = await workspaces.bundle(active);
   const forged = structuredClone(bundle.workspace);
@@ -190,8 +197,8 @@ import ar from "../src/locales/ar.js";
 
   for (const [backup, ignored] of [[bundle, false], [olderBundle, true], [forgedBundle, true]]) {
     const imported = await workspaces.importBundle(backup);
-    assert.equal(imported.approved, true, "local sign-off survives re-import");
-    assert.deepEqual(imported.analysis.evidence.map(({ status }) => status), ["verified", "waived"]);
+    assert.equal(imported.approved, approved, `sign-off with a ${second} second source`);
+    assert.deepEqual(imported.analysis.evidence.map(({ status }) => status), ["verified", second]);
     assert.equal(Boolean(imported.ignoredBackupReview), ignored);
     assert.deepEqual(imported.workspace, bundle.workspace);
     assert.deepEqual(await repository.get(active.workspace.workspace_id), bundle.workspace);

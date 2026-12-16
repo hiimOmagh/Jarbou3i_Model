@@ -137,7 +137,7 @@ for (const token of [
   'appTitle: "التحليل الاستراتيجي والسياسة الحيوية"',
   'lensBio: "السياسة الحيوية"',
   'lensBio: "Biopolitique"',
-  'waiveBtn: "اعتماد كخلفية دون مصدر"',
+  'waiveBtn: "الاحتفاظ كادعاء بلا مصدر"',
   'waiveBtn: "Garder sans source"',
 ]) {
   if (!app.includes(token)) fail(`localized Biopolitics & evidence contract missing: ${token}`);
