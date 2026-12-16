@@ -41,7 +41,12 @@ export function unsourcedClaims(analysis) {
     });
   };
   if (!canonicalAnalysis(analysis)) {
-    (Array.isArray(analysis.layers) ? analysis.layers : []).forEach((layer, i) => list(layer?.records, `/layers/${i}/records`, "refs"));
+    const layers = Array.isArray(analysis.layers) ? analysis.layers : [];
+    layers.forEach((layer, i) => list(layer?.records, `/layers/${i}/records`, "refs"));
+    // With no readable record, no source supports the main finding the report still shows.
+    if (!layers.some((layer) => Array.isArray(layer?.records) && layer.records.some(isRecord))) {
+      add({ title: analysis.subject?.thesis || analysis.subject?.title }, "/layers");
+    }
   }
   if (!raw || Array.isArray(raw.layers)) return found;
   if (analysis.analysis_lens === "biopolitical") {

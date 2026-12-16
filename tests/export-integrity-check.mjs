@@ -236,6 +236,19 @@ for (const lens of ["strategic", "biopolitical"]) {
     });
   }
 }
+for (const [name, raw] of Object.entries({
+  "older Biopolitical file": json("../fixtures/sample-analysis-bio-en.legacy-v1.json"),
+  "compact file with empty layers": change(workbench, a => { a.layers = []; a.connections = []; a.subject.thesis = "Revenue drives policy"; }),
+  "incomplete file with every section removed": { analysis_lens: "strategic", subject: { title: "Port" }, evidence: strategic.evidence },
+})) {
+  await check(`${name}: verified sources alone do not unlock export`, () => {
+    const analysis = load(raw);
+    const { unsourced } = computeGate(analysis);
+    assert.deepEqual(unsourced.map(({path}) => path), ["/layers"]);
+    assert.ok(loc(unsourced[0].title));
+    assertDraftOnly(analysis);
+  });
+}
 await check("waived source beside a verified source blocks", () => {
   const analysis = load(change(workbench, a => a.sources.push({id: "E2", title: "Other"})));
   analysis.evidence[1].status = "waived";

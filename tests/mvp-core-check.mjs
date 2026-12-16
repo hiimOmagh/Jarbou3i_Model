@@ -85,7 +85,7 @@ import ar from "../src/locales/ar.js";
   const sourced = normalizeAnalysis({
     analysis_lens: "strategic",
     subject: { title: "Sourced" },
-    layers: [],
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1"] }] }],
     sources: [{ id: "E1", title: "UNCTAD report", url: "https://unctad.org/report" }],
   }, { sourceAccess: "web" });
   assert.equal(computeGate(sourced, false).mode, "needs_check");
@@ -176,6 +176,7 @@ for (const [second, approved] of [["verified", true], ["waived", false]]) {
     analysis_lens: "strategic",
     language: "en",
     subject: { title: "Local review" },
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1", "E2"] }] }],
     sources: [
       { id: "E1", title: "Source", url: "https://example.org/report" },
       { id: "E2", title: "Second source", url: "https://example.org/second" },
