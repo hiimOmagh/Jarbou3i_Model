@@ -162,6 +162,26 @@ await check("workbench format: valid links pass, broken ones do not", () => {
   blocked(change(workbench, (a) => { a.sources.push({ ...a.sources[0] }); }));
   blocked(change(workbench, (a) => { a.layers[1].records.push({ id: "A1", title: "Second A1" }); }));
 });
+await check("workbench format: an ID used twice blocks even when no link uses it", () => {
+  const unlinked = change(workbench, (a) => { a.connections = []; });
+  assert.equal(mode(load(unlinked)), "eligible");
+  blocked(change(unlinked, (a) => { a.layers[0].records.push({ id: "I1", title: "Other", refs: ["E1"] }); }));
+  blocked(change(unlinked, (a) => { a.layers[0].records.push({ ...a.layers[0].records[0] }); }));
+  blocked(change(unlinked, (a) => { a.layers[1].records[0].id = "I1"; }));
+  blocked(change(unlinked, (a) => { a.layers[1].records[0].id = " I1 "; }));
+  blocked(change(unlinked, (a) => { a.layers[1].records[0].id = "E1"; }));
+  // Records without an ID are valid, even where the app gives two of them the same one.
+  assert.equal(mode(load({
+    analysis_lens: "biopolitical", subject: { title: "Port" }, sources: workbench.sources,
+    layers: ["framing", "functions"].map((id) => ({ id, records: [{ title: id, refs: ["E1"] }] })),
+  })), "eligible");
+});
+await check("exported drafts of the samples gain no duplicate ID when imported again", () => {
+  for (const raw of [strategic, biopolitical]) {
+    const incomplete = load(change(raw, (a) => { delete a.subject; }));
+    assert.deepEqual(computeGate(load(buildCanonicalJsonPayload({ analysis: incomplete }).analysis)).broken, []);
+  }
+});
 await check("built-in examples contain no broken reference", () => {
   for (const lens of ["strategic", "biopolitical"]) {
     for (const lang of ["ar", "en", "fr"]) assert.deepEqual(computeGate(cloneSample(lens, lang)).broken, []);

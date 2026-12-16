@@ -128,6 +128,16 @@ export function structuralIssues(analysis, missingSources = []) {
       }
       sourceIds.add(id);
     });
+    // Only IDs the file supplies: the parser may give the same ID to records that have none.
+    const usedIds = new Set(sourceIds);
+    (Array.isArray(raw.layers) ? raw.layers : []).forEach((layer, i) => {
+      (Array.isArray(layer?.records) ? layer.records : []).forEach((record, j) => {
+        const id = isRecord(record) ? clean(record.id) : "";
+        if (!id) return;
+        if (usedIds.has(id)) issues.push({ code: "DUPLICATE_GLOBAL_ID", path: `/layers/${i}/records/${j}/id`, reference: id });
+        usedIds.add(id);
+      });
+    });
     connectionRecords(raw).forEach((item, index) => {
       for (const end of ["from", "to"]) {
         if (isRecord(item) && !clean(item[end])) {
