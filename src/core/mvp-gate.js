@@ -1,5 +1,8 @@
 /* Honest epistemic publication gate and non-auto-verifying repair helper. */
 
+import { structuralIssues } from "./mvp-integrity.js";
+import { canonicalAnalysis } from "./mvp-parser.js";
+
 export function sourceUrl(value) {
   if (!value) return "";
   try {
@@ -39,6 +42,7 @@ export function computeGate(analysis, humanApproved = false) {
       openNotes: 0,
       totalSrc: 0,
       blockers: 0,
+      broken: [],
     };
   }
   const ev = Array.isArray(analysis.evidence) ? analysis.evidence : [];
@@ -47,6 +51,10 @@ export function computeGate(analysis, humanApproved = false) {
   const disputed = ev.filter((e) => e.status === "disputed").length;
   const unverified = ev.length - verified - waived - disputed;
   const openNotes = (analysis.notes || []).filter((n) => n.disposition === "open").length;
+
+  // Recalculated on every call, so a later change to the analysis cannot keep an old result.
+  const missing = missingSourceIds(analysis);
+  const broken = structuralIssues(analysis, missing);
 
   if (isConceptualDraftAnalysis(analysis)) {
     return {
@@ -58,12 +66,16 @@ export function computeGate(analysis, humanApproved = false) {
       openNotes,
       totalSrc: 0,
       blockers: 0,
+      broken,
     };
   }
 
-  const unsourced = new Set(analysis.unsourcedRefs);
-  const dangling = missingSourceIds(analysis).filter((id) => !unsourced.has(id)).length;
-  const blockers = Math.max(1 - verified, unverified + disputed + openNotes + dangling);
+  // A full-format file is exported as imported and cannot record "Keep as unsourced claim",
+  // so that choice would leave the broken reference in the Verified export.
+  const waivable = !canonicalAnalysis(analysis);
+  const unsourced = new Set(waivable ? analysis.unsourcedRefs : []);
+  const dangling = missing.filter((id) => !unsourced.has(id)).length;
+  const blockers = Math.max(1 - verified, unverified + disputed + openNotes + dangling + broken.length);
   const mode = blockers > 0 ? "needs_check" : (humanApproved === analysis ? "approved" : "eligible");
   return {
     mode,
@@ -73,6 +85,8 @@ export function computeGate(analysis, humanApproved = false) {
     disputed,
     openNotes,
     dangling,
+    waivable,
+    broken,
     totalSrc: ev.length,
     blockers,
   };

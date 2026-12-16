@@ -106,6 +106,8 @@ const baseline = {
     "src/core/case-archive.js -> src/core/canonical-json.js",
     "src/core/case-archive.js -> src/core/research-dossier.js",
     "src/core/case-archive.js -> src/core/workspace-contract.js",
+    "src/core/mvp-integrity.js -> src/biopolitics-references.js",
+    "src/core/mvp-integrity.js -> src/strategic-integrity.js",
     "src/core/mvp-parser.js -> src/biopolitics-schema-validator.js",
     "src/core/mvp-parser.js -> src/strategic-schema-validator.js",
     "src/core/platform-runtime.js -> src/core/lens-registry.js",

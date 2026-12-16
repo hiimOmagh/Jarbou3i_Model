@@ -4,8 +4,12 @@ import { strategicSchemaValidators } from "../strategic-schema-validator.js";
 import { biopoliticsSchemaValidators } from "../biopolitics-schema-validator.js";
 
 export const WORKBENCH_ANALYSIS_ARTIFACT = "jarbou3i-workbench-analysis";
-const canonicalAnalyses = new WeakMap();
-export const canonicalAnalysis = (analysis) => canonicalAnalyses.get(analysis);
+// What was imported, kept beside the simplified view so its references can be checked later.
+const importedSources = new WeakMap();
+const canonicalAnalyses = new WeakSet();
+export const importedSource = (analysis) => importedSources.get(analysis);
+export const canonicalAnalysis = (analysis) =>
+  canonicalAnalyses.has(analysis) ? importedSources.get(analysis) : undefined;
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const array = (value) => Array.isArray(value) ? value : [];
@@ -13,6 +17,11 @@ const scalar = (value) => typeof value === "string" || typeof value === "number"
 const localized = (value) => isRecord(value)
   ? Object.fromEntries(["ar", "en", "fr"].map((lang) => [lang, scalar(value[lang])]))
   : scalar(value);
+// Earlier exports wrote these sentences where the source gave no detail. They are not evidence.
+const STOCK_EVIDENCE_TEXT = new Set([
+  "AI-cited source", "Verify primary source directly.", "Check alternative interpretations.",
+]);
+const supplied = (value) => STOCK_EVIDENCE_TEXT.has(value) ? "" : localized(value);
 const knownLens = (value) => value === "biopolitics" ? "biopolitical"
   : ["strategic", "biopolitical"].includes(value) ? value : "";
 const knownLanguage = (value) => ["ar", "en", "fr"].includes(value) ? value : "";
@@ -201,7 +210,7 @@ function asRecords(arr, prefix) {
 
 function evidenceRefs(record) {
   return [...new Set(Object.entries(record)
-    .filter(([key]) => key === "refs" || /(?:^|_)evidence_ids?$/.test(key))
+    .filter(([key]) => key === "refs" || key === "evidence_of_benefit" || /(?:^|_)evidence_ids?$/.test(key))
     .flatMap(([, value]) => Array.isArray(value) ? value : [value])
     .map(scalar).map((id) => id.trim()).filter(Boolean))];
 }
@@ -224,6 +233,38 @@ function allEvidenceRefs(analysis) {
     }
   }
   return [...ids];
+}
+
+export function evidenceRecords(obj) {
+  return (Array.isArray(obj.evidence)
+    ? obj.evidence
+    : Array.isArray(obj.evidence?.items)
+      ? obj.evidence.items
+      : array(obj.sources)).filter(isRecord);
+}
+
+export function connectionRecords(obj) {
+  return Array.isArray(obj.connections) ? obj.connections : array(obj.links);
+}
+
+// Records a connection points to that have no place in the layers, such as scenarios or assumptions.
+function recordsOutsideLayers(obj, ids) {
+  const found = new Map();
+  const pending = [obj];
+  while (pending.length && found.size < ids.size) {
+    const value = pending.pop();
+    if (Array.isArray(value)) pending.push(...value);
+    else if (isRecord(value)) {
+      const id = scalar(value.id).trim();
+      if (ids.has(id) && !found.has(id)) {
+        found.set(id, { id, title: localized(value.title || value.claim || value.name || value.label || value.description) });
+      }
+      for (const [key, item] of Object.entries(value)) {
+        if (!["audit", "connections", "links"].includes(key)) pending.push(item);
+      }
+    }
+  }
+  return [...found.values()];
 }
 
 function canonicalLayersFor(obj, lens) {
@@ -281,17 +322,11 @@ export function normalizeAnalysis(raw, {
     return { id: ml.id, num: ml.num, color: ml.color, name: ml.name, records: recs };
   });
 
-  const evidenceRecords = (Array.isArray(obj.evidence)
-    ? obj.evidence
-    : Array.isArray(obj.evidence?.items)
-      ? obj.evidence.items
-      : Array.isArray(obj.sources)
-        ? obj.sources
-        : []).filter(isRecord);
+  const sources = evidenceRecords(obj);
   const evidenceIds = new Set();
-  const reservedIds = new Set(evidenceRecords.map((e) => scalar(e.id).trim()).filter(Boolean));
+  const reservedIds = new Set(sources.map((e) => scalar(e.id).trim()).filter(Boolean));
   let nextEvidenceId = 1;
-  const evidence = evidenceRecords.flatMap((e, i) => {
+  const evidence = sources.flatMap((e, i) => {
     let id = scalar(e.id).trim();
     if (!id) {
       do { id = `E${nextEvidenceId++}`; } while (reservedIds.has(id));
@@ -306,18 +341,13 @@ export function normalizeAnalysis(raw, {
       date: scalar(e.date || e.published_at || e.source_date),
       status: "unverified",
       quote: localized(e.quote || e.excerpt),
-      design: localized(e.design || e.study_design) || "AI-cited source",
-      limits: localized(e.limits || e.limitations) || "Verify primary source directly.",
-      counter: localized(e.counter || e.counter_evidence) || "Check alternative interpretations.",
+      design: supplied(e.design || e.study_design || e.measurement_method),
+      limits: supplied(e.limits || e.limitations),
+      counter: supplied(e.counter || e.counter_evidence),
     }];
   });
 
-  const rawConns = Array.isArray(obj.connections)
-    ? obj.connections
-    : Array.isArray(obj.links)
-      ? obj.links
-      : [];
-  const connections = rawConns
+  const connections = connectionRecords(obj)
     .filter((c) => c && c.from && c.to)
     .map((c) => ({
       from: String(c.from),
@@ -326,12 +356,17 @@ export function normalizeAnalysis(raw, {
       note: localized(c.note || c.relation || c.rationale),
     }));
 
+  const layerIds = new Set(layers.flatMap((layer) => [layer.id, ...layer.records.map((record) => record.id)]));
+  const otherRecords = recordsOutsideLayers(obj, new Set(connections
+    .flatMap(({ from, to }) => [from.trim(), to.trim()])
+    .filter((id) => id && !layerIds.has(id) && !evidenceIds.has(id))));
+
   const subj = obj.subject || {};
   const references = allEvidenceRefs(obj);
-  const conceptualOnly = sourceAccess === "none" && evidenceRecords.every((item) =>
+  const conceptualOnly = sourceAccess === "none" && sources.every((item) =>
     !scalar(item.url || item.source_url).trim() &&
     (item.source_type === "none" || /unsourced model synthesis/i.test(scalar(item.source_title)) ||
-      (lens === "biopolitical" && evidenceRecords.length === 1 && !references.includes(scalar(item.id)))));
+      (lens === "biopolitical" && sources.length === 1 && !references.includes(scalar(item.id)))));
   const analysis = {
     analysis_id: scalar(obj.analysis_id) || `case-${Date.now()}`,
     schema_version: lens === "biopolitical" ? "2.1.0" : "1.1.0",
@@ -350,6 +385,7 @@ export function normalizeAnalysis(raw, {
     aiSelfClaim: localized(obj.aiSelfClaim) || "Structured draft generated by your AI assistant.",
     layers,
     connections,
+    ...(otherRecords.length ? { otherRecords } : {}),
     evidence,
     references,
     notes: Array.isArray(obj.audit)
@@ -362,6 +398,7 @@ export function normalizeAnalysis(raw, {
       : [],
   };
   const validators = lens === "strategic" ? strategicSchemaValidators : biopoliticsSchemaValidators;
-  if (validators.canonical(obj)) canonicalAnalyses.set(analysis, structuredClone(obj));
+  importedSources.set(analysis, structuredClone(obj));
+  if (validators.canonical(obj)) canonicalAnalyses.add(analysis);
   return analysis;
 }

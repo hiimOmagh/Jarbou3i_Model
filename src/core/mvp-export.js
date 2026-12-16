@@ -1,6 +1,6 @@
 /* Standalone CSP-safe HTML report and canonical JSON export builders. */
 
-import { sourceUrl } from "./mvp-gate.js";
+import { computeGate, sourceUrl } from "./mvp-gate.js";
 import { canonicalAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
 
 export function safeLayerColor(value) {
@@ -38,6 +38,9 @@ export function buildExportReportHtml({
   loc,
   appVersion = "0.1.0",
 }) {
+  if (verified && (gate.mode !== "approved" || computeGate(analysis, analysis).mode !== "approved")) {
+    throw new Error("A Verified report needs a complete review and human approval.");
+  }
   const reportLang = analysis.language || "ar";
   const isRtl = reportLang === "ar";
   const banner = verified

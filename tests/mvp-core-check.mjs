@@ -142,7 +142,7 @@ import ar from "../src/locales/ar.js";
     layers: [{ id: "interests", num: 1, name: { ar: "المصالح" }, records: [{ id: "I1", title: "T", detail: "</script><script>x()" }] }],
     evidence: [
       { id: "E1", title: "Bad \"Title\"", url: "https://example.org/?a=1&b=2", status: "verified" },
-      { id: "E2", title: "Invalid URL", url: "javascript:alert(1)", status: "unverified" },
+      { id: "E2", title: "Invalid URL", url: "javascript:alert(1)", status: "waived" },
     ],
     notes: [],
   };

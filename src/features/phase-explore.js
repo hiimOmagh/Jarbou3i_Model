@@ -5,6 +5,15 @@ import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
 
+export function renderBrokenReferences(gate, t) {
+  if (!gate.broken.length) return "";
+  return `<div class="j-note" data-tone="warn" role="status" id="brokenReferences">
+      <p>${escapeHtml(t("brokenRefsNotice"))}</p>
+      <ul>${gate.broken.map(({ path, reference }) =>
+        `<li><bdi class="j-code" dir="ltr">${escapeHtml(path)}${reference ? ` → ${escapeHtml(reference)}` : ""}</bdi></li>`).join("")}</ul>
+    </div>`;
+}
+
 export function renderPhaseExplore(state, { t, tt, loc }) {
   if (!state.analysis) {
     return `<section class="j-card"><p class="j-sec-note">${escapeHtml(t("welcomeSub"))}</p><button class="j-btn" data-variant="primary" type="button" id="btnBackP1">${escapeHtml(t("phase1"))}</button></section>`;
@@ -14,15 +23,15 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
   const gate = computeGate(a, state.humanApproved);
   const conceptual = gate.mode === "conceptual";
   const missing = conceptual ? [] : missingSourceIds(a);
-  const unsourced = new Set(a.unsourcedRefs);
-  const openMissing = missing.filter((id) => !unsourced.has(id)).length;
+  const unsourced = new Set(gate.waivable ? a.unsourcedRefs : []);
+  const openMissing = gate.dangling ?? 0;
   const canRepair = gate.unverified + gate.disputed + openMissing > 0;
   const evidenceChecks = gate.unverified + gate.disputed + gate.openNotes + openMissing;
   const evidenceCount = !conceptual || gate.openNotes > 0 ? ` (${evidenceChecks})` : "";
   const isBio = a.layers.length > 6;
   const totalRecs = a.layers.reduce((s, l) => s + l.records.length, 0);
   const statusTone = gate.mode === "approved" || gate.mode === "eligible" ? "ok" : gate.mode === "conceptual" ? "signal" : "warn";
-  const checks = gate.unverified + gate.disputed + gate.openNotes + (gate.dangling ?? 0);
+  const checks = gate.unverified + gate.disputed + gate.openNotes + openMissing + gate.broken.length;
   let statusText = t(`status_${gate.mode}`);
   if (gate.mode === "needs_check") {
     statusText = checks ? tt("status_needs_check", { n: checks }) : t("status_needs_verified_source");
@@ -170,9 +179,9 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
               <details class="j-more-opts j-ev-details">
                 <summary>${ICONS.chevDown}<span>${escapeHtml(t("evDetailsToggle"))}</span></summary>
                 <dl class="j-ev-facts">
-                  <div><dt>${escapeHtml(t("designLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.design))}</dd></div>
-                  <div><dt>${escapeHtml(t("limitsLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.limits))}</dd></div>
-                  <div><dt>${escapeHtml(t("counterLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.counter))}</dd></div>
+                  <div><dt>${escapeHtml(t("designLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.design) || t("notProvided"))}</dd></div>
+                  <div><dt>${escapeHtml(t("limitsLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.limits) || t("notProvided"))}</dd></div>
+                  <div><dt>${escapeHtml(t("counterLabel"))}</dt><dd dir="auto">${escapeHtml(loc(ev.counter) || t("notProvided"))}</dd></div>
                 </dl>
               </details>
               <div class="j-btn-row">
@@ -195,9 +204,11 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
                   ${kept ? `<span class="j-chip">${escapeHtml(t("ev_waived"))}</span>` : ""}
                 </div>
               </div>
-              <div class="j-btn-row">
+              ${gate.waivable
+                ? `<div class="j-btn-row">
                 <button class="j-btn" data-size="sm" type="button" data-unsourced-ref="${escapeHtml(id)}">${escapeHtml(t(kept ? "reopenBtn" : "waiveBtn"))}</button>
-              </div>
+              </div>`
+                : `<p class="j-sec-note">${escapeHtml(t("missingSourceFix"))}</p>`}
             </article>`;
         }).join("")}
       </div>
@@ -235,6 +246,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     ${openMissing
       ? `<div class="j-note" data-tone="warn" role="status"><span>${escapeHtml(t("missingSourcesNotice"))}</span></div>`
       : ""}
+    ${renderBrokenReferences(gate, t)}
 
     <section class="j-card" data-tone="${statusTone}">
       <div class="j-glance-head">
