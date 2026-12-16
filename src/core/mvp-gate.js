@@ -1,6 +1,6 @@
 /* Honest epistemic publication gate and non-auto-verifying repair helper. */
 
-import { structuralIssues } from "./mvp-integrity.js";
+import { structuralIssues, unsourcedClaims } from "./mvp-integrity.js";
 import { canonicalAnalysis } from "./mvp-parser.js";
 
 export function sourceUrl(value) {
@@ -43,6 +43,7 @@ export function computeGate(analysis, humanApproved = false) {
       totalSrc: 0,
       blockers: 0,
       broken: [],
+      unsourced: [],
     };
   }
   const ev = Array.isArray(analysis.evidence) ? analysis.evidence : [];
@@ -55,6 +56,7 @@ export function computeGate(analysis, humanApproved = false) {
   // Recalculated on every call, so a later change to the analysis cannot keep an old result.
   const missing = missingSourceIds(analysis);
   const broken = structuralIssues(analysis, missing);
+  const unsourced = unsourcedClaims(analysis);
 
   if (isConceptualDraftAnalysis(analysis)) {
     return {
@@ -67,15 +69,15 @@ export function computeGate(analysis, humanApproved = false) {
       totalSrc: 0,
       blockers: 0,
       broken,
+      unsourced: [],
     };
   }
 
-  // A full-format file is exported as imported and cannot record "Keep as unsourced claim",
-  // so that choice would leave the broken reference in the Verified export.
+  // Full-format files export as imported and cannot record the choice.
+  // Keeping an unsourced claim never clears the gate.
   const waivable = !canonicalAnalysis(analysis);
-  const unsourced = new Set(waivable ? analysis.unsourcedRefs : []);
-  const dangling = missing.filter((id) => !unsourced.has(id)).length;
-  const blockers = Math.max(1 - verified, unverified + disputed + openNotes + dangling + broken.length);
+  const dangling = missing.length;
+  const blockers = Math.max(1 - verified, unverified + waived + disputed + openNotes + dangling + broken.length + unsourced.length);
   const mode = blockers > 0 ? "needs_check" : (humanApproved === analysis ? "approved" : "eligible");
   return {
     mode,
@@ -87,6 +89,7 @@ export function computeGate(analysis, humanApproved = false) {
     dangling,
     waivable,
     broken,
+    unsourced,
     totalSrc: ev.length,
     blockers,
   };

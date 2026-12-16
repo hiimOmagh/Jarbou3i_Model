@@ -9,6 +9,8 @@ import { canonicalAnalysis, normalizeAnalysis } from "../src/core/mvp-parser.js"
 import { createWorkbenchWorkspaces } from "../src/core/mvp-workspace.js";
 import { createMemoryWorkspaceBackend, createWorkspaceRepository } from "../src/core/workspace-storage.js";
 import { cloneSample } from "../src/features/topic-starters.js";
+import { unsourcedClaims } from "../src/core/mvp-integrity.js";
+import { bindPhaseExportEvents } from "../src/features/phase-export.js";
 import en from "../src/locales/en.js";
 
 const json = (file) => JSON.parse(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
@@ -128,24 +130,26 @@ await check("link to a contradiction, scenario or assumption is valid", () => {
     const link = { ...strategic.links[0], to: id };
     assert.equal(mode(load(change(strategic, (a) => { a.links = [link]; }))), "eligible");
     const incomplete = load(change(strategic, (a) => { a.links = [link]; delete a.subject; }));
-    assert.equal(mode(incomplete), "eligible");
+    assert.deepEqual(computeGate(incomplete).broken, []);
+    assert.equal(mode(incomplete), "needs_check");
     // The Workbench JSON does not carry those sections, so it must keep their IDs.
     const again = load(buildCanonicalJsonPayload({ analysis: incomplete }).analysis);
-    assert.equal(mode(again), "eligible");
+    assert.deepEqual(computeGate(again).broken, []);
+    assert.equal(mode(again), "needs_check");
   }
 });
 await check("incomplete drafts without references are not reported as broken", () => {
   for (const raw of [strategic, biopolitical]) {
     const analysis = load(change(raw, (a) => { delete a.links; delete a.subject; delete a.assumptions; }));
     assert.deepEqual(computeGate(analysis).broken, []);
-    assert.equal(mode(analysis), "eligible");
+    assert.equal(mode(analysis), "needs_check");
   }
 });
 const workbench = {
   analysis_lens: "strategic", language: "en", subject: { title: "Port" },
   layers: [
     { id: "interests", records: [{ id: "I1", title: "Revenue", refs: ["E1"] }] },
-    { id: "actors", records: [{ id: "A1", title: "Authority" }] },
+    { id: "actors", records: [{ id: "A1", title: "Authority", refs: ["E1"] }] },
   ],
   connections: [{ from: "I1", to: "A1", note: "" }, { from: "interests", to: "actors", note: "" }],
   sources: [{ id: "E1", title: "Audit", url: "https://example.org/audit" }],
@@ -176,17 +180,104 @@ await check("odd input never throws", () => {
   }
 });
 
-// 4. "Keep as unsourced claim" stays available where the file can record it, never in a full-format file.
-await check("unsourced claim choice", () => {
-  const analysis = load(change(workbench, (a) => { a.layers[0].records[0].refs.push("E9"); }));
-  assert.equal(mode(analysis), "needs_check");
-  analysis.unsourcedRefs = ["E9"];
-  assert.equal(mode(analysis), "eligible");
-  const full = load(change(biopolitical, (a) => { a.capture_levels[0].evidence_ids = ["E404"]; }));
-  assert.ok(canonicalAnalysis(full), "the edit must leave a schema-valid file");
-  full.unsourcedRefs = ["E404"];
-  assert.equal(mode(full, true), "needs_check");
+// 4. Unsourced choices persist as draft decisions, never as publication permission.
+function assertDraftOnly(analysis) {
+  assert.equal(mode(analysis, true), "needs_check");
+  assert.throws(() => buildExportReportHtml({ analysis, gate: {mode: "approved"}, verified: true, t, loc }));
+  assert.ok(buildExportReportHtml({ analysis, gate: computeGate(analysis), verified: false, t, loc }));
+  assert.ok(buildCanonicalJsonPayload({ analysis }));
+  // Exercise the real event guard, including a forced stale approval.
+  const button = {};
+  bindPhaseExportEvents({analysis, humanApproved: analysis}, {
+    $: (id) => id === "btnDlJson" ? button : null, t, loc,
+    showToast: () => assert.fail("blocked JSON route downloaded"),
+  });
+  assert.doesNotThrow(() => button.onclick());
+}
+for (const lens of ["strategic", "biopolitical"]) {
+  for (const format of ["compact", "incomplete", "full"]) {
+    await check(`${lens} ${format}: keeping a claim never unlocks export`, async () => {
+      const raw = change(format === "compact" ? workbench : base[lens], (a) => {
+        a.analysis_lens = lens;
+        if (format === "compact" && lens === "biopolitical") a.layers[0].id = "framing";
+        if (format === "compact") a.layers[0].records[0].refs.push("E404");
+        else if (lens === "biopolitical") a.capture_levels[0].evidence_ids = ["E404"];
+        else a.links[0].to = "E404";
+        if (format === "incomplete") delete a.subject;
+      });
+      const analysis = load(raw);
+      analysis.unsourcedRefs = ["E404"];
+      assertDraftOnly(analysis);
+      const workspaces = createWorkbenchWorkspaces({ repository: createWorkspaceRepository({backend: createMemoryWorkspaceBackend()}) });
+      const active = await workspaces.create(raw, analysis, "web", []);
+      await workspaces.saveReview(active, true);
+      const restored = await workspaces.restore(active.workspace.workspace_id);
+      assert.equal(restored.approved, false);
+      if (format === "compact" || format === "incomplete" && lens === "biopolitical") assert.deepEqual(restored.analysis.unsourcedRefs, ["E404"]);
+      assertDraftOnly(restored.analysis);
+    });
+  }
+  for (const format of ["compact", "incomplete"]) {
+    for (const remove of [false, true]) await check(`${lens} ${format}: empty or absent refs block`, () => {
+      const analysis = load(change(format === "compact" ? workbench : base[lens], a => {
+        a.analysis_lens = lens;
+        if (format === "compact" && lens === "biopolitical") a.layers[0].id = "framing";
+        if (format === "incomplete") delete a.subject;
+        else if (remove) delete a.layers[0].records[0].refs;
+        else a.layers[0].records[0].refs = [];
+      }));
+      if (format === "incomplete") {
+        const record = analysis.layers[0].records[0];
+        if (remove) delete record.refs;
+        else record.refs = [];
+      }
+      assert.ok(computeGate(analysis).unsourced.length);
+      assertDraftOnly(analysis);
+    });
+  }
+}
+await check("waived source beside a verified source blocks", () => {
+  const analysis = load(change(workbench, a => a.sources.push({id: "E2", title: "Other"})));
+  analysis.evidence[1].status = "waived";
+  assertDraftOnly(analysis);
 });
+await check("unsourced labels preserve translations and tolerate malformed entries", () => {
+  const title = {en: "Revenue", fr: "Recettes", ar: "Revenue"};
+  const claims = unsourcedClaims({layers: [null, {records: [null, 7, {id: "I1", title}]}]});
+  assert.deepEqual(claims.map(({id, title}) => ({id, title})), [{id: "I1", title}]);
+  assert.deepEqual(unsourcedClaims(null), []);
+  const incomplete = load(change(biopolitical, a => {
+    delete a.subject;
+    a.competing_explanations[0].evidentiary_status = "supported";
+    a.competing_explanations[0].supporting_evidence_ids = [];
+  }));
+  const claimsById = computeGate(incomplete).unsourced;
+  assert.equal(claimsById.filter(({id}) => id === biopolitical.competing_explanations[0].id).length, 1);
+  assert.ok(claimsById.every(({title}) => title && title !== "[object Object]"));
+});
+const bioRules = [
+  [a => a.mechanisms.power_modes[0], "evidence_ids", null, [null]],
+  [a => a.distribution.inequality_dimensions[0], "evidence_ids", null, [null]],
+  [a => a.international_comparison[0], "evidence_ids", null, [null]],
+  [a => a.capture_levels[0], "evidence_ids", "status", ["present", "absent", "uncertain", "not_applicable"]],
+  [a => a.intervention_assessment.capture_assessment.criteria[0], "evidence_ids", "status", ["present", "absent", "uncertain", "not_applicable"]],
+  [a => a.competing_explanations[0], "supporting_evidence_ids", "evidentiary_status", ["supported", "plausible", "disputed", "unsupported", "not_assessed"]],
+  [a => a.theoretical_comparison[0], "evidence_ids", null, ["optional"]],
+  [a => a.intervention_assessment.interventions[0], "evidence_of_benefit", null, ["optional"]],
+];
+for (const [get, field, status, values] of bioRules) for (const value of values) {
+  await check(`canonical biopolitical ${field} ${value} ${bioRules.indexOf(bioRules.find(r => r[0] === get))}`, () => {
+    const raw = change(biopolitical, a => { const item = get(a); item[field] = []; if (status) item[status] = value; });
+    const analysis = load(raw);
+    assert.ok(canonicalAnalysis(analysis));
+    const flagged = value !== "optional" && (!status || ["present", "absent", "supported"].includes(value));
+    if (flagged) assertDraftOnly(analysis);
+    else {
+      assert.equal(mode(analysis), "eligible");
+      assert.ok(buildExportReportHtml({analysis, gate: computeGate(analysis, analysis), verified: true, t, loc}));
+    }
+  });
+}
 
 // 5. The gate is recalculated from the current data on every call.
 await check("a change after approval closes the gate", () => {

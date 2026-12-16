@@ -4,7 +4,7 @@ import { computeGate } from "../core/mvp-gate.js";
 import { buildCanonicalJsonPayload, buildExportReportHtml, escapeHtml, safeFilenameStem } from "../core/mvp-export.js";
 import { canonicalAnalysis } from "../core/mvp-parser.js";
 import { ICONS } from "./topic-starters.js";
-import { renderBrokenReferences, renderPhaseExplore } from "./phase-explore.js";
+import { renderBrokenReferences, renderUnsourcedClaims, renderPhaseExplore } from "./phase-explore.js";
 
 export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
   const a = state.analysis;
@@ -22,6 +22,7 @@ export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
         ${isConceptual ? `<div class="j-note" data-tone="signal">${escapeHtml(t("status_conceptual"))}</div>` : ""}
         ${gate.mode === "needs_check" ? `<div class="j-note" data-tone="warn">${escapeHtml(t("signoffLockedNote"))}</div>` : ""}
         ${renderBrokenReferences(gate, t)}
+        ${renderUnsourcedClaims(gate, t, loc)}
         <p class="j-sec-note">${escapeHtml(t("signoffBody"))}</p>
         <button class="j-btn" data-variant="primary" type="button" id="btnSignoff" ${canSignOff ? "" : "disabled"}>${ICONS.check}<span>${escapeHtml(canVerified ? t("signoffApproved") : t("signoffBtn"))}</span></button>
       </section>

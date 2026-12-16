@@ -17,6 +17,53 @@ const withoutNulls = (value) => {
     : value;
 };
 
+// Claims without a source where their format requires one. Compact and incomplete files are exported in
+// the compact format, which cannot mark a hypothesis, so every claim there needs a source.
+// Full-format records are checked only where their contract has a source field.
+export function unsourcedClaims(analysis) {
+  if (!analysis) return [];
+  const raw = importedSource(analysis);
+  const found = [];
+  const seen = new Set();
+  const add = (item, path) => {
+    if (!isRecord(item)) return;
+    const id = clean(item.id);
+    if (seen.has(id || path)) return;
+    seen.add(id || path);
+    const title = [item.title, item.mode, item.level, item.criterion, item.axis, item.claim, item.explanation, item.description]
+      .find((value) => typeof value === "string" && value.trim() || isRecord(value)) ?? path;
+    found.push({ path, id, title });
+  };
+  const list = (items, path, field, predicate = () => true) => {
+    if (!Array.isArray(items)) return;
+    items.forEach((item, index) => {
+      if (isRecord(item) && predicate(item) && (!Array.isArray(item[field]) || !item[field].length)) add(item, `${path}/${index}`);
+    });
+  };
+  if (!canonicalAnalysis(analysis)) {
+    (Array.isArray(analysis.layers) ? analysis.layers : []).forEach((layer, i) => list(layer?.records, `/layers/${i}/records`, "refs"));
+  }
+  if (!raw || Array.isArray(raw.layers)) return found;
+  if (analysis.analysis_lens === "biopolitical") {
+    list(raw.mechanisms?.power_modes, "/mechanisms/power_modes", "evidence_ids");
+    list(raw.distribution?.inequality_dimensions, "/distribution/inequality_dimensions", "evidence_ids");
+    list(raw.international_comparison, "/international_comparison", "evidence_ids");
+    const decisive = (item) => ["present", "absent"].includes(item.status);
+    list(raw.capture_levels, "/capture_levels", "evidence_ids", decisive);
+    list(raw.intervention_assessment?.capture_assessment?.criteria, "/intervention_assessment/capture_assessment/criteria", "evidence_ids", decisive);
+    list(raw.competing_explanations, "/competing_explanations", "supporting_evidence_ids", (item) => item.evidentiary_status === "supported");
+  } else {
+    const walk = (value, path) => {
+      if (Array.isArray(value)) return value.forEach((item, i) => walk(item, `${path}/${i}`));
+      if (!isRecord(value)) return;
+      if (["refs", "evidence_ids"].some((key) => Array.isArray(value[key]) && !value[key].length)) add(value, path);
+      Object.entries(value).forEach(([key, item]) => walk(item, `${path}/${key}`));
+    };
+    walk(raw, "");
+  }
+  return found;
+}
+
 // Checks every reference type the lens contract defines, on the document as it was imported.
 function contractIssues(analysis, raw, isCanonical, resolves) {
   const document = isCanonical ? raw : {

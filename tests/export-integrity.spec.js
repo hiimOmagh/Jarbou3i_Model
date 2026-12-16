@@ -94,3 +94,29 @@ for (const [lang, label] of [["en", "Not provided"], ["fr", "Non fourni"], ["ar"
     await expect(page.locator("#inspBody")).toContainText(label);
   });
 }
+
+for (const lens of ["strategic", "biopolitical"]) {
+  test(`${lens}: unsourced claims stay draft-only after reload`, async ({page}) => {
+    await page.goto("./");
+    await page.locator("#langEn").click();
+    await importAnalysis(page, {
+      analysis_lens: lens, language: "en", subject: {title: "Port"},
+      layers: [{id: lens === "strategic" ? "interests" : "framing", records: [
+        {id: "I1", title: {en: "Revenue", ar: "Revenue", fr: "Revenue"}, refs: []},
+      ]}],
+      sources: [{id: "E1", title: "Audit", url: "https://example.org/audit"}, {id: "E2", title: "Unconfirmed"}],
+    });
+    await expect(page.locator("#unsourcedClaims")).toContainText("I1");
+    await expect(page.locator("#unsourcedClaims")).toContainText("Revenue");
+    await page.locator('[data-tab="evidence"]').click();
+    await page.locator('[data-ev-verify="E1"]').click();
+    await page.locator("#btnInspVerify").click();
+    await page.locator('[data-ev-act="E2:waived"]').click();
+    await expect(page.locator("main")).toContainText("“Keep as unsourced claim” keeps the claim in the draft. It does not unlock the Verified Report.");
+    await expectLocked(page);
+    await page.reload();
+    await expectLocked(page);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnDlDraft").click()]);
+    expect(download.suggestedFilename()).toMatch(/-draft.html$/);
+  });
+}
