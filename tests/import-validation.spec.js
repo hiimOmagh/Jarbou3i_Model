@@ -23,6 +23,33 @@ test.describe("Runtime import validation", () => {
     await page.locator("#inpAnswer").fill(JSON.stringify(bio));
     await page.locator("#btnRunImport").click();
     await expect(page.locator(".j-map-line[data-vertical='true'] .j-map-station")).toHaveCount(9);
+    await expect(page.locator("#skippedImportNotice")).toHaveCount(0);
+  });
+
+  test("warns in every interface language when an import skips layers or connections", async ({ page }) => {
+    await page.goto("./");
+    await page.locator("#langEn").click();
+    await page.locator("#inpAnswer").fill(JSON.stringify({
+      analysis_lens: "strategic",
+      language: "en",
+      subject: { title: "Skipped content" },
+      layers: [
+        { id: "interests", records: [{ id: "I1", title: "Revenue", refs: ["E1"] }] },
+        { id: "unknown_layer", records: [{ id: "X1", title: "Lost" }] },
+      ],
+      connections: [{ from: "I1" }, null],
+      sources: [{ id: "E1", title: "Audit", url: "https://example.org/audit" }],
+    }));
+    await page.locator("#btnRunImport").click();
+    await expect(page.locator("#phaseNav [data-phase='2']")).toHaveAttribute("aria-current", "step");
+    const notice = page.locator("#skippedImportNotice");
+    await expect(notice).toContainText("unknown_layer");
+    await expect(notice).toContainText("connections[1]");
+    await expect(notice).toContainText("connections[2]");
+    await page.locator("#langAr").click();
+    await expect(notice).toContainText("تخطّي");
+    await page.locator("#langFr").click();
+    await expect(notice).toContainText("ignorés");
   });
 
   test("detects truncated JSON and offers the short Continue prompt button", async ({ page }) => {

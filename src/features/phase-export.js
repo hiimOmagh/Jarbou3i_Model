@@ -4,7 +4,7 @@ import { computeGate } from "../core/mvp-gate.js";
 import { buildCanonicalJsonPayload, buildExportReportHtml, escapeHtml, safeFilenameStem } from "../core/mvp-export.js";
 import { canonicalAnalysis } from "../core/mvp-parser.js";
 import { ICONS } from "./topic-starters.js";
-import { renderBrokenReferences, renderUnsourcedClaims, renderPhaseExplore } from "./phase-explore.js";
+import { renderBrokenReferences, renderSkippedImport, renderUnsourcedClaims, renderPhaseExplore } from "./phase-explore.js";
 
 export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
   const a = state.analysis;
@@ -21,6 +21,7 @@ export function renderPhaseExport(state, { t, tt, loc, hasWorkspace }) {
         <h2 class="j-title j-sec-subhead">${escapeHtml(t("signoffTitle"))}</h2>
         ${isConceptual ? `<div class="j-note" data-tone="signal">${escapeHtml(t("status_conceptual"))}</div>` : ""}
         ${gate.mode === "needs_check" ? `<div class="j-note" data-tone="warn">${escapeHtml(t("signoffLockedNote"))}</div>` : ""}
+        ${renderSkippedImport(a, t)}
         ${renderBrokenReferences(gate, t)}
         ${renderUnsourcedClaims(gate, t, loc)}
         <p class="j-sec-note">${escapeHtml(t("signoffBody"))}</p>

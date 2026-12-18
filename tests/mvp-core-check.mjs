@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
-import { LAYER_META, extractJsonTolerant, normalizeAnalysis } from "../src/core/mvp-parser.js";
+import { LAYER_META, extractJsonTolerant, normalizeAnalysis, skippedImportContent } from "../src/core/mvp-parser.js";
 import { buildGeneratedPrompt, buildContinuePrompt, buildRepairPrompt } from "../src/core/mvp-prompts.js";
 import { sourceUrl, isConceptualDraftAnalysis, computeGate, applyRepairPatchToAnalysis } from "../src/core/mvp-gate.js";
 import { escapeHtml, safeJsonForScript, buildExportReportHtml, buildCanonicalJsonPayload } from "../src/core/mvp-export.js";
@@ -65,6 +65,31 @@ import ar from "../src/locales/ar.js";
   assert.deepEqual(odd.layers[0].records[0].refs, ["E1"]);
   assert.equal(odd.evidence.length, 1);
   assert.doesNotThrow(() => normalizeAnalysis(null));
+
+  const rawWithSkips = {
+    analysis_lens: "strategic", language: "en", subject: { title: "Skipped content" },
+    layers: [
+      { id: "interests", records: [{ id: "I1", title: "Revenue", refs: ["E1"] }] },
+      { id: "unknown_layer", records: [{ id: "U1", title: "Dropped" }] },
+      { id: "interests", records: [{ id: "I2", title: "Duplicate", refs: ["E1"] }] },
+      null,
+    ],
+    connections: [{ from: "I1", to: "I1" }, { from: "I1" }, null],
+    sources: [{ id: "E1", title: "Audit", url: "https://example.org/audit" }],
+  };
+  const beforeSkip = structuredClone(rawWithSkips);
+  const withSkips = normalizeAnalysis(rawWithSkips, { sourceAccess: "web" });
+  assert.deepEqual(rawWithSkips, beforeSkip, "normalization must not modify the imported file");
+  assert.equal(withSkips.layers.find((layer) => layer.id === "interests").records.length, 1);
+  assert.deepEqual(skippedImportContent(withSkips), [
+    { kind: "layer", index: 1, id: "unknown_layer", reason: "unknown" },
+    { kind: "layer", index: 2, id: "interests", reason: "duplicate" },
+    { kind: "layer", index: 3, id: "", reason: "malformed" },
+    { kind: "connection", field: "connections", index: 1, from: "I1", to: "" },
+    { kind: "connection", field: "connections", index: 2, from: "", to: "" },
+  ]);
+  assert.ok(!("skipped" in withSkips), "skipped diagnostics stay out of the exported analysis shape");
+  assert.deepEqual(skippedImportContent(normalizeAnalysis(structuredClone(stratFixture), { sourceAccess: "web" })), []);
 }
 
 // 3. Epistemic gate & non-auto-verifying 1-pass repair patch.

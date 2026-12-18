@@ -2,8 +2,30 @@
 
 import { computeGate, missingSourceIds } from "../core/mvp-gate.js";
 import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
+import { skippedImportContent } from "../core/mvp-parser.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
+
+export function renderSkippedImport(analysis, t) {
+  const skipped = skippedImportContent(analysis);
+  if (!skipped.length) return "";
+  const rows = skipped.map((item) => {
+    if (item.kind === "layer") {
+      const reason = item.reason === "duplicate" ? "skippedDuplicateLayer"
+        : item.reason === "malformed" ? "skippedMalformedLayer" : "skippedUnknownLayer";
+      const locator = item.id ? `layers[${item.index}] · ${item.id}` : `layers[${item.index}]`;
+      return `<li><bdi class="j-code" dir="ltr">${escapeHtml(locator)}</bdi> — ${escapeHtml(t(reason))}</li>`;
+    }
+    const path = `${item.field || "connections"}[${item.index}]`;
+    const ends = [item.from ? `from: ${item.from}` : "", item.to ? `to: ${item.to}` : ""].filter(Boolean).join(" · ");
+    const locator = ends ? `${path} · ${ends}` : path;
+    return `<li><bdi class="j-code" dir="ltr">${escapeHtml(locator)}</bdi> — ${escapeHtml(t("skippedMalformedConnection"))}</li>`;
+  }).join("");
+  return `<div class="j-note" data-tone="warn" role="status" id="skippedImportNotice">
+      <p>${escapeHtml(t("skippedImportNotice"))}</p>
+      <ul>${rows}</ul>
+    </div>`;
+}
 
 export function renderBrokenReferences(gate, t) {
   if (!gate.broken.length) return "";
@@ -251,6 +273,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
     ${state.importBanner?.kind === "ok"
       ? `<div class="j-note" data-tone="ok" role="status"><span>${escapeHtml(state.importBanner.msg)}</span></div>`
       : ""}
+    ${renderSkippedImport(a, t)}
     ${openMissing
       ? `<div class="j-note" data-tone="warn" role="status"><span>${escapeHtml(t("missingSourcesNotice"))}</span></div>`
       : ""}
