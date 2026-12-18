@@ -128,7 +128,7 @@ export function structuralIssues(analysis, missingSources = []) {
       }
       sourceIds.add(id);
     });
-    // Only IDs the file supplies: the parser may give the same ID to records that have none.
+    // Only IDs the file supplies; missing IDs are generated uniquely by the parser.
     const usedIds = new Set(sourceIds);
     (Array.isArray(raw.layers) ? raw.layers : []).forEach((layer, i) => {
       (Array.isArray(layer?.records) ? layer.records : []).forEach((record, j) => {
