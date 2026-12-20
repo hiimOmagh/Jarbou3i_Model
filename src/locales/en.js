@@ -21,7 +21,7 @@ export default {
   seeExampleCta: "Or explore a finished example first",
   starterTitle: "Start with an example question in one click",
   mascotHint: "I'm Jarbou3i! Start with a clear question—I keep AI guesses visibly separate from verified evidence.",
-  railLocalTitle: "Runs on your device",
+  railLocalTitle: "Analysis data stays on your device",
   railLocalBody: "Imports, checks, and exports stay in your browser. The hosted app sends limited technical error reports to Sentry.",
   step1Heading: "What topic do you want to understand?",
   topicLabel: "Question or topic",

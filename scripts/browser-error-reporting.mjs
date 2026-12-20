@@ -40,14 +40,16 @@ export function scrubError(event, appPaths) {
 
 export const dropBreadcrumb = () => null;
 
-if (globalThis.location?.origin === origin) {
-  const appPaths = new Set(PAGES_APP_SCRIPT_PATHS);
+export function startBrowserErrorReporting(paths) {
+  if (globalThis.location?.origin !== origin) return;
+  const appPaths = new Set(paths);
   const approvedEvents = new WeakSet();
   init({
     dsn: "https://5cd4adf35a7f04dbbb1113473d25a2f2@o4512425454206976.ingest.de.sentry.io/4512458523869264",
     defaultIntegrations: false,
     integrations: [globalHandlersIntegration()],
     sendDefaultPii: false,
+    dataCollection: { userInfo: false },
     sendClientReports: false,
     beforeBreadcrumb: dropBreadcrumb,
     beforeSend(event) {

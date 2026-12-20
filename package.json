@@ -10,7 +10,7 @@
     "test": "npm run test:ci",
     "build:validator": "node scripts/generate-biopolitical-validator.mjs && node scripts/generate-strategic-validator.mjs",
     "build:fixtures:bio": "node scripts/generate-biopolitical-fixtures.mjs",
-    "test:qa": "node tests/security-privacy-check.mjs && node tests/browser-error-reporting-check.mjs",
+    "test:qa": "node tests/security-privacy-check.mjs && node tests/browser-error-reporting-check.mjs && node scripts/generate-browser-error-reporting.mjs --check",
     "test:version-authority": "node tests/version-authority-check.mjs",
     "test:gate0:kit": "node tests/gate0-benchmark-kit-check.mjs",
     "benchmark:gate0": "node scripts/gate0-benchmark.mjs",
@@ -84,7 +84,8 @@
     "test:locale:inventory": "node tests/locale-inventory-check.mjs && node tests/locale-inventory-check.mjs --self-test",
     "test:mvp-core": "node tests/mvp-core-check.mjs",
     "test:export-integrity": "node tests/export-integrity-check.mjs",
-    "test:prompt-matrix": "node tests/prompt-matrix-parity-check.mjs"
+    "test:prompt-matrix": "node tests/prompt-matrix-parity-check.mjs",
+    "build:error-reporting": "node scripts/generate-browser-error-reporting.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",

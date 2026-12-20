@@ -21,7 +21,7 @@ export default {
   seeExampleCta: "Ou explorer d’abord un exemple fini",
   starterTitle: "Démarrer avec un exemple en un clic",
   mascotHint: "Je suis Jarbou3i ! Commencez par une question claire — je distingue toujours les hypothèses IA des sources vérifiées.",
-  railLocalTitle: "Reste sur votre appareil",
+  railLocalTitle: "Vos analyses restent sur votre appareil",
   railLocalBody: "L’importation, la vérification et l’exportation restent dans votre navigateur. L’application hébergée envoie des rapports d’erreur techniques limités à Sentry.",
   step1Heading: "Quel sujet voulez-vous explorer ?",
   topicLabel: "Question ou sujet",

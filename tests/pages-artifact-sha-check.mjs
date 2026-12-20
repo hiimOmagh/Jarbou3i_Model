@@ -9,7 +9,7 @@ const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "pages-sha-"));
 const builder = fileURLToPath(new URL("../scripts/build-pages-artifact.mjs", import.meta.url));
 const headers = fs.readFileSync(new URL("../_headers", import.meta.url), "utf8");
 try {
-  for (const name of ["index.html", "manifest.webmanifest", ".nojekyll", "assets/apple-touch-icon.png", "assets/favicon-32.png", "assets/jarbou3i-mascot-192.png", "assets/jarbou3i-mascot-512.png"]) {
+  for (const name of ["index.html", "manifest.webmanifest", ".nojekyll", "assets/apple-touch-icon.png", "assets/favicon-32.png", "assets/jarbou3i-mascot-192.png", "assets/jarbou3i-mascot-512.png", "assets/vendor/browser-error-reporting.js", "assets/vendor/sentry-LICENSE.txt"]) {
     fs.mkdirSync(path.dirname(path.join(fixture, name)), { recursive: true });
     fs.writeFileSync(path.join(fixture, name), "fixture");
   }

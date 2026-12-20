@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
 
 const root = process.cwd();
 let releaseSha = (process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA || "").trim();
@@ -19,6 +17,8 @@ const files = [
   "assets/favicon-32.png",
   "assets/jarbou3i-mascot-192.png",
   "assets/jarbou3i-mascot-512.png",
+  "assets/vendor/browser-error-reporting.js",
+  "assets/vendor/sentry-LICENSE.txt",
 ];
 const directories = ["src", "assets/fonts"];
 
@@ -45,13 +45,9 @@ for (const directory of directories) {
 
 const appScriptPaths = fs.globSync("src/**/*.js", { cwd: output })
   .map((file) => `/${file.split(path.sep).join("/")}`);
-buildSync({
-  entryPoints: [fileURLToPath(new URL("./browser-error-reporting.mjs", import.meta.url))],
-  outfile: path.join(output, "browser-error-reporting.js"),
-  bundle: true,
-  minify: true,
-  define: { PAGES_APP_SCRIPT_PATHS: JSON.stringify(appScriptPaths) },
-});
+fs.writeFileSync(path.join(output, "browser-error-reporting.js"),
+  'import { startBrowserErrorReporting } from "./assets/vendor/browser-error-reporting.js";\n'
+  + `startBrowserErrorReporting(${JSON.stringify(appScriptPaths.sort())});\n`);
 const artifactIndex = path.join(output, "index.html");
 const appScript = '<script type="module" src="src/app.js"></script>';
 const html = fs.readFileSync(artifactIndex, "utf8");
