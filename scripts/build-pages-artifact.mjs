@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 
 const root = process.cwd();
 let releaseSha = (process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA || "").trim();
@@ -40,6 +42,22 @@ for (const directory of directories) {
   }
   fs.cpSync(source, path.join(output, directory), { recursive: true });
 }
+
+const appScriptPaths = fs.globSync("src/**/*.js", { cwd: output })
+  .map((file) => `/${file.split(path.sep).join("/")}`);
+buildSync({
+  entryPoints: [fileURLToPath(new URL("./browser-error-reporting.mjs", import.meta.url))],
+  outfile: path.join(output, "browser-error-reporting.js"),
+  bundle: true,
+  minify: true,
+  define: { PAGES_APP_SCRIPT_PATHS: JSON.stringify(appScriptPaths) },
+});
+const artifactIndex = path.join(output, "index.html");
+const appScript = '<script type="module" src="src/app.js"></script>';
+const html = fs.readFileSync(artifactIndex, "utf8");
+if (!html.includes(appScript)) throw new Error("Pages app script tag is missing");
+fs.writeFileSync(artifactIndex, html.replace(appScript,
+  `<script type="module" src="/browser-error-reporting.js"></script>\n${appScript}`));
 
 // Append only to the curated artifact; the tracked policy remains byte-for-byte unchanged.
 const artifactHeaders = path.join(output, "_headers");

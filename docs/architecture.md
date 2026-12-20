@@ -1,8 +1,8 @@
 # Architecture
 
 Jarbou3i Model is one dual-lens analytical workbench delivered as a static,
-dependency-light browser application: native ES modules, no framework, no build
-step for the app itself, and no network dependency or tracking. Strategic and
+dependency-light browser application built with native ES modules. The Pages
+artifact adds browser error reporting for the production origin. Strategic and
 Biopolitical analysis stay independent canonical contracts behind a shared
 platform kernel. The interface shares navigation, inspection, reference
 resolution, relationship exploration, persistence, localization, accessibility,
