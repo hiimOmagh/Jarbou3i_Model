@@ -17,6 +17,8 @@ const files = [
   "assets/favicon-32.png",
   "assets/jarbou3i-mascot-192.png",
   "assets/jarbou3i-mascot-512.png",
+  "assets/vendor/browser-error-reporting.js",
+  "assets/vendor/sentry-LICENSE.txt",
 ];
 const directories = ["src", "assets/fonts"];
 
@@ -40,6 +42,18 @@ for (const directory of directories) {
   }
   fs.cpSync(source, path.join(output, directory), { recursive: true });
 }
+
+const appScriptPaths = fs.globSync("src/**/*.js", { cwd: output })
+  .map((file) => `/${file.split(path.sep).join("/")}`);
+fs.writeFileSync(path.join(output, "browser-error-reporting.js"),
+  'import { startBrowserErrorReporting } from "./assets/vendor/browser-error-reporting.js";\n'
+  + `startBrowserErrorReporting(${JSON.stringify(appScriptPaths.sort())});\n`);
+const artifactIndex = path.join(output, "index.html");
+const appScript = '<script type="module" src="src/app.js"></script>';
+const html = fs.readFileSync(artifactIndex, "utf8");
+if (!html.includes(appScript)) throw new Error("Pages app script tag is missing");
+fs.writeFileSync(artifactIndex, html.replace(appScript,
+  `<script type="module" src="/browser-error-reporting.js"></script>\n${appScript}`));
 
 // Append only to the curated artifact; the tracked policy remains byte-for-byte unchanged.
 const artifactHeaders = path.join(output, "_headers");

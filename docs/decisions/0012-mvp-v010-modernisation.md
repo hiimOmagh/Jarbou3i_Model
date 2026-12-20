@@ -22,7 +22,7 @@ After prototype iterations `v1`–`v11` and an independent four-expert council a
    - Extract `createResolutionLedger`, `verifyResolutionLedger`, `canonicalDiff`, and ledger format constants into `src/core/resolution-ledger.js` (depending only on `src/core/canonical-json.js`), removing the `workspace-contract.js <-> resolution-transaction.js` SCC (`0` module cycles across `src/`).
 4. **Rebuild Production UI Around `v11` (`Ask -> Explore -> Export`) & Decompose `src/app.js`:**
    - Replace the 10,911-line `src/app.js` monolith and 6 `.j-modal-back` overlays with focused native ES modules (`src/features/phase-ask.js`, `src/features/phase-explore.js`, `src/features/phase-export.js`, `src/features/mvp-dialogs.js`, `src/features/svg-connections.js`, `src/features/topic-starters.js`, `src/core/mvp-parser.js`, `src/core/mvp-prompts.js`, `src/core/mvp-gate.js`, `src/core/mvp-export.js`) using native `<dialog>` + `inert`.
-   - Maintain full AR (default RTL), EN, and FR parity, Light (Daylight) and Dark (Midnight Enamel) themes, WCAG 2.2 AA contrast & 44px targets, and CSP zero-network boundaries.
+   - Maintain full AR (default RTL), EN, and FR parity, Light (Daylight) and Dark (Midnight Enamel) themes, WCAG 2.2 AA contrast & 44px targets, and restrictive CSP. Factory card a304 approves a production exception for redacted Sentry browser errors.
    - Remove the case promotion, paired full workspace/dossier backup, and storage-health interfaces. The workspace bundle replaces the paired backup in the workbench.
 5. **Epistemic Integrity & Conceptual Mode:**
    - First-visit landing presents Topic Starters and an immediate `"Or explore a finished example first"` CTA.
