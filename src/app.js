@@ -15,6 +15,7 @@ import { bindPhaseExploreEvents, renderPhaseExplore } from "./features/phase-exp
 import { bindPhaseExportEvents, renderPhaseExport } from "./features/phase-export.js";
 import { createDialogsController } from "./features/mvp-dialogs.js";
 import { createOlderResearch } from "./features/older-research.js";
+import { createSavedCases } from "./features/saved-cases.js";
 
 const I18N = { ar, en, fr };
 const SETTINGS_KEY = "jarbou3i-model-settings";
@@ -87,6 +88,9 @@ const state = {
   repairPatchText: "",
   lastTrigger: null,
 };
+
+const askInputs = () => JSON.stringify([state.topic, state.context, state.answerText, state.suppliedSources]);
+let savedAskInputs = askInputs();
 
 const t = (k) => (I18N[state.uiLang] && I18N[state.uiLang][k]) || I18N.en[k] || k;
 const tt = (k, vars = {}) => t(k).replace(/\{(\w+)\}/g, (m, key) => (vars[key] !== undefined ? String(vars[key]) : m));
@@ -180,6 +184,7 @@ function syncChrome() {
   $("btnMenuExample").textContent = t("exploreExampleBtn");
   $("btnMenuCouncil").textContent = t("councilBtn");
   olderResearch.renderChrome();
+  savedCases.renderChrome();
   $("tMenuVersion").textContent = `v${metaVersion}`;
 
   $("tPhase1").textContent = t("phase1");
@@ -239,6 +244,13 @@ function clearWorkspaceSelection() {
   try { window.sessionStorage.setItem(TAB_WORKSPACE_KEY, ""); } catch { /* Tab storage is unavailable. */ }
 }
 
+function forgetWorkspaceId(id) {
+  if (PLATFORM.settings.read().activeWorkspaceId === id) PLATFORM.settings.update({ activeWorkspaceId: null });
+  try {
+    if (window.sessionStorage.getItem(TAB_WORKSPACE_KEY) === id) window.sessionStorage.setItem(TAB_WORKSPACE_KEY, "");
+  } catch { /* Tab storage is unavailable. */ }
+}
+
 async function reopenExampleWorkspace() {
   const id = state.exampleWorkspaceId;
   try {
@@ -276,10 +288,67 @@ function activateWorkspace(active, { phase = 2, tab = "case" } = {}) {
   }
 }
 
+function activateSavedCase(active) {
+  activateWorkspace(active);
+  state.topic = loc(active.analysis.subject.title);
+  state.context = "";
+  state.suppliedSources = [];
+  state.answerText = "";
+  state.topicError = false;
+  state.importBanner = null;
+  savedAskInputs = askInputs();
+}
+
+function hasUnsavedCaseWork() {
+  const typed = state.topic.trim() || state.answerText.trim() || state.context.trim() ||
+    state.suppliedSources.some(({ title, url, excerpt }) => title.trim() || url.trim() || excerpt.trim());
+  return Boolean((typed && askInputs() !== savedAskInputs) || (activeWorkspace && !activeWorkspace.workspace));
+}
+
+async function removeCaseSelection(id, nextId) {
+  if (state.exampleWorkspaceId === id) {
+    state.exampleWorkspaceId = null;
+    render();
+  }
+  forgetWorkspaceId(id);
+  if (activeWorkspace?.workspace?.workspace_id !== id) return;
+
+  const keepDraft = state.phase === 1 || hasUnsavedCaseWork();
+  activeWorkspace = null;
+  state.analysis = null;
+  state.humanApproved = false;
+  if (keepDraft) {
+    state.phase = 1;
+    render();
+    return;
+  }
+  state.answerText = "";
+  state.importBanner = null;
+  state.topic = "";
+  state.context = "";
+  state.suppliedSources = [];
+  state.phase = 1;
+  savedAskInputs = askInputs();
+  render();
+  if (nextId) {
+    const next = await workspaces.restore(nextId, { fallback: false }).catch(() => null);
+    if (next && !state.analysis && !state.importing && askInputs() === savedAskInputs) {
+      activateSavedCase(next);
+      render();
+    }
+  }
+}
+
 async function importAnalysis(data) {
   if (isWorkspaceBundle(data)) {
+    // A bundle does not carry what is typed in Ask, so an edited draft stays unsaved.
     const active = await workspaces.importBundle(data);
+    const [topic, context, , sources] = JSON.parse(savedAskInputs);
+    const edited = JSON.stringify([state.topic, state.context, state.suppliedSources]) !==
+      JSON.stringify([topic, context, sources]);
     activateWorkspace(active);
+    if (!edited) savedAskInputs = askInputs();
+    void savedCases.refresh();
     if (active.ignoredBackupReview) showToast(t("workspaceBackupReviewIgnored"), "warn");
     return;
   }
@@ -298,6 +367,8 @@ async function importAnalysis(data) {
   });
   try {
     activateWorkspace(await workspaces.create(payload, analysis, state.sourceAccess, state.suppliedSources));
+    savedAskInputs = askInputs();
+    void savedCases.refresh();
   } catch (error) {
     if (error?.code === "STORAGE_OPEN_TIMEOUT") throw error;
     activateWorkspace({ analysis, approved: false, sourceAccess: state.sourceAccess });
@@ -310,6 +381,7 @@ async function saveReview() {
   if (!active?.workspace || active.analysis !== state.analysis) return true;
   try {
     const latest = await workspaces.saveReview(active, state.humanApproved === state.analysis);
+    void savedCases.refresh();
     if (!latest) return true;
     if (activeWorkspace === active) {
       activateWorkspace(latest, { phase: state.phase, tab: state.activeTab });
@@ -326,8 +398,10 @@ function renderMain() {
   if (!host) return;
   PLATFORM.performance.measure(`render.phase${state.phase}`, () => {
     if (state.phase === 1) {
-      host.innerHTML = renderPhaseAsk(state, { t, tt, loc });
-      bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings });
+      host.innerHTML = renderPhaseAsk(state, { t, tt, loc, casesLabel: savedCases.label(), caseCount: savedCases.count() });
+      bindPhaseAskEvents(state, {
+        $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings, openCases: savedCases.open,
+      });
     } else if (state.phase === 2) {
       host.innerHTML = renderPhaseExplore(state, { t, tt, loc });
       bindPhaseExploreEvents(state, {
@@ -359,6 +433,15 @@ dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, cop
 const olderResearch = createOlderResearch({
   $, t, tt, showToast, workspaces, settings: PLATFORM.settings, loadValidator, openDialog: dialogs.openDialog,
 });
+const savedCases = createSavedCases({
+  $, t, tt, loc, workspaces, openDialog: dialogs.openDialog,
+  activeId: () => activeWorkspace?.workspace?.workspace_id,
+  activateCase: (active) => {
+    activateSavedCase(active);
+    render();
+  },
+  hasUnsavedCaseWork, removeCaseSelection,
+});
 
 function setUiLanguage(lang) {
   state.uiLang = lang;
@@ -371,14 +454,17 @@ try {
   let id = PLATFORM.bootSettings.activeWorkspaceId;
   try { id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) ?? id; } catch { /* Use the device setting. */ }
   const saved = id === "" ? null : await Promise.race([
-    workspaces.restore(id),
+    workspaces.restore(id, { fallback: !id }),
     new Promise((_, reject) => {
       restoreTimer = setTimeout(() => reject(new Error("Workspace restore timed out.")), WORKSPACE_RESTORE_TIMEOUT_MS);
     }),
   ]);
   if (saved) {
-    activateWorkspace(saved);
-    state.topic = loc(saved.analysis.subject.title);
+    activateSavedCase(saved);
+  } else if (id) {
+    forgetWorkspaceId(id);
+    clearWorkspaceSelection();
+    showToast(t("casesNoLongerSaved"), "warn");
   }
 } catch {
   showToast(t("workspaceRestoreError"), "crit");
@@ -463,3 +549,4 @@ PLATFORM.performance.measure("boot.initialize", () => {
   $("appShell").inert = false;
 });
 olderResearch.start();
+void savedCases.refresh();

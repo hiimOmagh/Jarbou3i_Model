@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="src/features/phase-explore.js" />
 <link rel="modulepreload" href="src/features/phase-export.js" />
 <link rel="modulepreload" href="src/features/mvp-dialogs.js" />
+<link rel="modulepreload" href="src/features/saved-cases.js" />
 <link rel="modulepreload" href="src/features/older-research.js" />
 <link rel="modulepreload" href="src/lenses/strategic/adapter.js" />
 <link rel="modulepreload" href="src/lenses/biopolitical/adapter.js" />
@@ -74,6 +75,7 @@
         </div>
 
         <div class="j-shell-actions">
+          <button class="j-btn" data-size="sm" id="btnCases" type="button" aria-haspopup="dialog" aria-controls="casesDialog">القضايا</button>
           <div class="j-seg" role="radiogroup" aria-label="اللغة" id="langSeg">
             <button type="button" id="langAr" data-lang="ar" role="radio" aria-checked="true" tabindex="0">عربي</button>
             <button type="button" id="langEn" data-lang="en" role="radio" aria-checked="false" tabindex="-1">EN</button>
@@ -142,6 +144,40 @@
   </div>
 
   <div class="j-toast" id="toast" role="status" aria-live="polite" data-open="false"></div>
+
+  <dialog class="j-dialog" id="casesDialog" data-sheet="side" aria-labelledby="casesDialogTitle" aria-describedby="casesDialogIntro">
+    <div class="j-dialog-inner">
+      <div class="j-dialog-head">
+        <div>
+          <h2 class="j-title" id="casesDialogTitle">القضايا المحفوظة</h2>
+          <p class="j-note-body" id="casesDialogIntro">القضايا المحفوظة على هذا الجهاز.</p>
+        </div>
+        <button class="j-btn" data-size="icon" type="button" id="btnCloseCases" aria-label="إغلاق">
+          <svg class="j-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="j-dialog-body j-saved-cases-body">
+        <div class="j-field">
+          <label class="j-sr-only" id="casesSearchLabel" for="inpCasesSearch">ابحث في القضايا</label>
+          <input class="j-input" id="inpCasesSearch" type="search" dir="auto" autofocus />
+        </div>
+        <div class="j-btn-row" id="casesLensFilters" role="group"></div>
+        <div class="j-btn-row" id="casesGateFilters" role="group"></div>
+        <div id="casesFeedback">
+          <p class="j-note" data-tone="crit" id="casesError" role="alert" hidden></p>
+          <p class="j-note" data-tone="ok" id="casesSuccess" role="status" hidden></p>
+        </div>
+        <p class="j-note" data-tone="warn" id="casesUnreadable" role="status" hidden></p>
+        <ul class="j-saved-cases-list" id="casesList" role="list"></ul>
+        <p class="j-note" data-tone="signal" id="casesEmpty" role="status" hidden></p>
+      </div>
+      <div class="j-dialog-foot">
+        <input type="file" id="inpBundleFile" accept=".json,application/json" hidden />
+        <button class="j-btn" data-size="sm" type="button" id="btnImportCase">استيراد قضية (.json)</button>
+        <button class="j-btn" data-size="sm" data-variant="primary" type="button" id="btnDoneCases">إغلاق</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog class="j-dialog" id="inspectorDialog" data-sheet="side" aria-labelledby="inspTitle">
     <div class="j-dialog-inner">

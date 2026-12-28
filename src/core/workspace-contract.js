@@ -27,9 +27,24 @@ function defaultId(prefix) {
   return `${prefix}_${value}`;
 }
 
+function validateWorkspaceId(id) {
+  if (typeof id !== "string" || !id.trim()) fail("INVALID_WORKSPACE_ID", "Workspace ID must be a non-empty string.");
+}
+
+function isIsoTimestamp(value) {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
+export function compareWorkspaceDates(left, right) {
+  const date = (value) => typeof value === "string" ? Date.parse(value) || 0 : 0;
+  return date(left) - date(right);
+}
+
 function isoNow(clock) {
   const value = typeof clock === "function" ? clock() : new Date().toISOString();
-  if (!Number.isFinite(Date.parse(value))) {
+  if (!isIsoTimestamp(value)) {
     fail("INVALID_TIMESTAMP", "Workspace timestamps must be ISO-8601 values.");
   }
   return value;
@@ -65,13 +80,16 @@ export async function createWorkspace({
   answerBoundary,
   manifest,
   title,
+  pairId,
   clock,
   idFactory = defaultId,
   cryptoImpl,
 } = {}) {
   const identity = resolveIdentity(analysis, manifest);
+  validatePairId(pairId);
   const createdAt = isoNow(clock);
   const workspaceId = idFactory("ws");
+  validateWorkspaceId(workspaceId);
   const revisionId = idFactory("rev");
   const draftId = idFactory("draft");
   const payload = clone(analysis);
@@ -84,6 +102,7 @@ export async function createWorkspace({
     repository_revision: 1,
     metadata: {
       ...(answerBoundary ? { answer_boundary: clone(answerBoundary) } : {}),
+      ...(pairId == null ? {} : { pairId }),
       title: String(title || analysis?.subject?.title || "Untitled analysis").trim(),
       created_at: createdAt,
       updated_at: createdAt,
@@ -123,6 +142,12 @@ export async function createWorkspace({
   };
 }
 
+function validatePairId(pairId) {
+  if (pairId != null && (typeof pairId !== "string" || !pairId.trim())) {
+    fail("INVALID_PAIR_ID", "A workspace pair ID must be a non-empty string.");
+  }
+}
+
 function validateShape(workspace) {
   if (!isRecord(workspace)) fail("INVALID_WORKSPACE", "Workspace must be an object.");
   if (workspace.format !== WORKSPACE_FORMAT) {
@@ -134,13 +159,14 @@ function validateShape(workspace) {
       supported: WORKSPACE_FORMAT_VERSION,
     });
   }
-  if (!String(workspace.workspace_id || "")) fail("MISSING_WORKSPACE_ID", "Workspace ID is required.");
+  validateWorkspaceId(workspace.workspace_id);
   if (!Number.isInteger(workspace.repository_revision) || workspace.repository_revision < 1) {
     fail("INVALID_REPOSITORY_REVISION", "Repository revision must be a positive integer.");
   }
   if (!isRecord(workspace.metadata) || !String(workspace.metadata.title || "").trim()) {
     fail("INVALID_WORKSPACE_METADATA", "Workspace title and metadata are required.");
   }
+  validatePairId(workspace.metadata.pairId);
   if (!isRecord(workspace.analysis_identity)) {
     fail("MISSING_ANALYSIS_IDENTITY", "Analysis identity is required.");
   }
@@ -246,14 +272,29 @@ export async function migrateWorkspace(input, options = {}) {
     return verifyWorkspace(migrated, options);
   }
   if (input.format === WORKSPACE_FORMAT && input.format_version === 0 && isRecord(input.analysis)) {
-    return createWorkspace({
+    const storedId = input.workspace_id;
+    if (storedId !== undefined) validateWorkspaceId(storedId);
+    // Derived IDs keep one stored record identical on every read.
+    const makeId = options.idFactory ??
+      ((prefix) => storedId === undefined ? defaultId(prefix) : `${prefix}_${storedId}`);
+    const workspace = await createWorkspace({
       analysis: input.analysis,
       manifest: input.analysis_identity,
       title: input.title,
-      clock: () => input.updated_at || input.created_at || new Date().toISOString(),
-      idFactory: options.idFactory,
+      clock: () => {
+        const stored = input.updated_at || input.created_at;
+        if (!stored) return new Date().toISOString();
+        // Format 0 accepted any parseable date, such as a date without a time.
+        const time = Date.parse(stored);
+        return Number.isFinite(time) ? new Date(time).toISOString() : stored;
+      },
+      idFactory: (prefix) => prefix === "ws" && storedId !== undefined ? storedId : makeId(prefix),
       cryptoImpl: options.cryptoImpl,
     });
+    if (Number.isInteger(input.repository_revision) && input.repository_revision > 0) {
+      workspace.repository_revision = input.repository_revision;
+    }
+    return workspace;
   }
   fail("NO_WORKSPACE_MIGRATION", "No safe migration path exists for this workspace version.", {
     format: input.format,
@@ -316,5 +357,13 @@ export async function parseWorkspaceBundle(value, options = {}) {
   if (protectedChecksum !== bundle.checksum.protected_content) {
     fail("BUNDLE_MANIFEST_MISMATCH", "Workspace bundle boundaries failed integrity verification.");
   }
-  return migrateWorkspace(bundle.workspace, options);
+  const raw = bundle.workspace;
+  const timestamps = raw?.format_version === 0
+    ? [raw.created_at, raw.updated_at].filter((value) => value !== undefined)
+    : [raw?.metadata?.created_at, raw?.metadata?.updated_at];
+  if (raw?.metadata?.archived_at != null) timestamps.push(raw.metadata.archived_at);
+  if (![bundle.exported_at, ...timestamps].every(isIsoTimestamp)) {
+    fail("INVALID_TIMESTAMP", "Workspace bundle timestamps must be ISO-8601 strings.");
+  }
+  return migrateWorkspace(raw, options);
 }

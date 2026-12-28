@@ -171,6 +171,7 @@ const FREE_CLASSES = [
   "j-graph-wrap", "j-graph-toolbar", "j-graph-svg", "j-graph-node", "j-conn-mobile-rail", "j-conn-grid", "j-conn-card", "j-conn-endpoints",
   "j-ev-toolbar", "j-ev-list", "j-ev-card", "j-ev-top", "j-ev-title", "j-ev-url", "j-citing-row", "j-ev-details", "j-ev-facts", "j-notes-wrap", "j-notes-title", "j-note-top", "j-note-body",
   "j-export-grid", "j-dialog-wide", "j-dialog-inner", "j-dialog-head", "j-dialog-title", "j-dialog-body", "j-dialog-foot",
+  "j-saved-cases-body", "j-saved-cases-list", "j-saved-case", "j-saved-case-head",
   "j-insp-detail", "j-insp-meta", "j-insp-label", "j-insp-chips", "j-insp-p", "j-insp-field", "j-repair-copy", "j-council-h3", "j-council-list",
 ];
 export const KERNEL_CLASSES = Object.freeze([...Object.keys(CONTRACTS), ...FREE_CLASSES].sort());

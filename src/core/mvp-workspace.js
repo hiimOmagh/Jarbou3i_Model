@@ -1,8 +1,8 @@
 /* Bridge between the v11 review view and the versioned workspace repository. */
 
-import { createIndexedDbWorkspaceBackend, createWorkspaceRepository } from "./workspace-storage.js";
+import { createIndexedDbWorkspaceBackend, createWorkspaceRepository, WorkspaceStorageError } from "./workspace-storage.js";
 import {
-  canonicalStringify, createWorkspace, createWorkspaceBundle, migrateWorkspace, parseWorkspaceBundle, WORKSPACE_BUNDLE_FORMAT,
+  canonicalStringify, compareWorkspaceDates, createWorkspace, createWorkspaceBundle, migrateWorkspace, parseWorkspaceBundle, WORKSPACE_BUNDLE_FORMAT,
 } from "./workspace-contract.js";
 import { canonicalAnalysis, normalizeAnalysis, WORKBENCH_ANALYSIS_ARTIFACT } from "./mvp-parser.js";
 import { projectReviewLedger } from "./review-ledger.js";
@@ -108,6 +108,33 @@ function workspaceContent({ repository_revision, metadata, ...workspace }) {
   return canonicalStringify({ ...workspace, metadata: contentMetadata });
 }
 
+// The bundle checksum establishes integrity. Review must happen on this device.
+function resetVerification(active) {
+  const resetStatuses = active.analysis.evidence.filter(({ status }) => status === "verified" || status === "waived");
+  if (!active.approved && !resetStatuses.length && !active.analysis.unsourcedRefs.length) return false;
+  active.approved = false;
+  for (const item of resetStatuses) item.status = "unverified";
+  active.analysis.unsourcedRefs = [];
+  return true;
+}
+
+// Review work that would survive an import: what is left once verification is reset.
+function importedReview(workspace) {
+  const active = openWorkspace(workspace);
+  resetVerification(active);
+  return canonicalStringify(reviewSnapshot(active, false));
+}
+
+function duplicateBundleError(local, incoming, requireNew) {
+  if (workspaceContent(local) !== workspaceContent(incoming) ||
+      (requireNew && importedReview(local) !== importedReview(incoming))) {
+    return new WorkspaceStorageError(requireNew ? "WORKSPACE_VERSION_CONFLICT" : "WORKSPACE_EXISTS",
+      "A different version of this workspace is already saved on this device.");
+  }
+  if (requireNew) return new WorkspaceStorageError("WORKSPACE_EXISTS", "This workspace is already saved on this device.");
+  return null;
+}
+
 export function createWorkbenchWorkspaces({
   repository = createWorkspaceRepository({ backend: createIndexedDbWorkspaceBackend() }),
 } = {}) {
@@ -122,6 +149,42 @@ export function createWorkbenchWorkspaces({
 
   return {
     repository,
+    async list() {
+      const entries = await Promise.all((await repository.listRecords()).map(async (record) => {
+        try {
+          const workspace = await migrateWorkspace(record);
+          if (workspace.metadata.archived_at) return null;
+          const { analysis, approved } = openWorkspace(workspace);
+          return {
+            id: workspace.workspace_id,
+            revision: workspace.repository_revision,
+            pairId: workspace.metadata.pairId,
+            title: analysis.subject.title,
+            context: analysis.subject.whoWantsWhat || analysis.subject.question,
+            lens: analysis.analysis_lens,
+            updatedAt: workspace.metadata.updated_at,
+            gate: computeGate(analysis, approved && analysis),
+          };
+        } catch {
+          return false;
+        }
+      }));
+      return {
+        entries: entries.filter(Boolean).sort((a, b) => compareWorkspaceDates(b.updatedAt, a.updatedAt)),
+        unreadableCount: entries.filter((entry) => entry === false).length,
+      };
+    },
+    async remove(id, { expectedRevision } = {}) {
+      if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
+        throw new WorkspaceStorageError("EXPECTED_REVISION_REQUIRED", "Safe removal requires the previously read revision.");
+      }
+      return repository.remove(id, { expectedRevision });
+    },
+    async exportBundle(id) {
+      const workspace = await repository.get(id);
+      if (!workspace) throw new WorkspaceStorageError("WORKSPACE_NOT_FOUND", "This workspace is no longer saved.");
+      return createWorkspaceBundle(workspace);
+    },
     // Read-only: every saved workspace in one file. Records that no longer
     // check out are kept as stored, so the file loses nothing.
     async exportAll({ clock = () => new Date().toISOString() } = {}) {
@@ -152,7 +215,7 @@ export function createWorkbenchWorkspaces({
       const recent = last ? await repository.get(last.workspace_id) : null;
       return recent ? openWorkspace(recent) : null;
     },
-    async create(raw, analysis, sourceAccess, suppliedSources) {
+    async create(raw, analysis, sourceAccess, suppliedSources, { pairId } = {}) {
       const { analysis_id, analysis_lens, language } = analysis;
       const payload = canonicalAnalysis(analysis) || {
         ...raw, analysis_id, analysis_lens, language,
@@ -160,6 +223,7 @@ export function createWorkbenchWorkspaces({
       };
       const workspace = await createWorkspace({
         analysis: payload,
+        pairId,
         title: (typeof analysis.subject.title === "string" ? analysis.subject.title
           : analysis.subject.title[analysis.language] || analysis.subject.title.en) || "Analysis",
         manifest: {
@@ -175,15 +239,12 @@ export function createWorkbenchWorkspaces({
       });
       return session(await repository.create(workspace), analysis, false, sourceAccess);
     },
-    async importBundle(bundle) {
+    async importBundle(bundle, { requireNew = false } = {}) {
       const workspace = await parseWorkspaceBundle(bundle);
       const local = await repository.get(workspace.workspace_id);
       if (local) {
-        if (workspaceContent(local) !== workspaceContent(workspace)) {
-          const error = new Error("A different revision of this workspace is already saved on this device.");
-          error.code = "WORKSPACE_EXISTS";
-          throw error;
-        }
+        const conflict = duplicateBundleError(local, workspace, requireNew);
+        if (conflict) throw conflict;
         return {
           ...openWorkspace(local),
           ignoredBackupReview: canonicalStringify(local.metadata.workbench_review ?? null) !==
@@ -193,19 +254,20 @@ export function createWorkbenchWorkspaces({
 
       const active = openWorkspace(workspace);
 
-      // The bundle checksum establishes integrity. Review must happen on this device.
-      const resetStatuses = active.analysis.evidence.filter(({ status }) => status === "verified" || status === "waived");
-      if (active.approved || resetStatuses.length || active.analysis.unsourcedRefs.length) {
-        active.approved = false;
-        for (const item of resetStatuses) item.status = "unverified";
-        active.analysis.unsourcedRefs = [];
+      if (resetVerification(active)) {
         active.workspace = {
           ...workspace,
           metadata: { ...workspace.metadata, workbench_review: reviewSnapshot(active, false) },
         };
       }
 
-      active.workspace = await repository.create(active.workspace);
+      try {
+        active.workspace = await repository.create(active.workspace);
+      } catch (error) {
+        if (!requireNew || error.code !== "WORKSPACE_EXISTS") throw error;
+        const saved = await repository.get(workspace.workspace_id);
+        throw saved ? duplicateBundleError(saved, workspace, true) : error;
+      }
       return active;
     },
     async bundle(active) {
