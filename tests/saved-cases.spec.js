@@ -17,13 +17,12 @@ async function seedCases(page) {
       const reviewed = await create({
         analysis_id: "trade", analysis_lens: "strategic", language: "en",
         subject: { title: "Regional trade", context: "Ports and shipping" },
+        layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1"] }] }],
         sources: [
-          { id: "E1", title: "Shipping report", url: "https://example.org/report" },
-          { id: "E2", title: "Waived source" },
+          { id: "E1", title: "Shipping report", url: "https://example.org/report" }
         ],
       }, "web");
       reviewed.analysis.evidence[0].status = "verified";
-      reviewed.analysis.evidence[1].status = "waived";
       await workspaces.saveReview(reviewed, true);
       return { draft: draft.workspace.workspace_id, reviewed: reviewed.workspace.workspace_id };
     } finally {
@@ -137,7 +136,7 @@ test("saved cases can be found, opened, exported, deleted, and imported again", 
   await expect(draft).toHaveAttribute("data-active", "true");
   const imported = (await storedRecords(page)).find((record) => record.workspace_id === ids.reviewed);
   expect(imported.metadata.workbench_review.approved).toBe(false);
-  expect(imported.metadata.workbench_review.evidence.map(({ status }) => status)).toEqual(["unverified", "unverified"]);
+  expect(imported.metadata.workbench_review.evidence.map(({ status }) => status)).toEqual(["unverified"]);
   expect(imported.revisions).toEqual(bundle.workspace.revisions);
   await upload("case-bundle.json", bundle);
   await expect(feedback).toHaveAttribute("data-message", "casesDuplicate");

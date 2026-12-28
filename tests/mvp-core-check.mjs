@@ -271,6 +271,7 @@ for (const [second, approved] of [["verified", true], ["waived", false]]) {
     analysis_lens: "strategic",
     language: "en",
     subject: { title: "Saved case", context: "Regional trade" },
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1"] }] }],
     sources: [{ id: "E1", title: "Source", url: "https://example.org/report" }],
   };
   const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend() });
