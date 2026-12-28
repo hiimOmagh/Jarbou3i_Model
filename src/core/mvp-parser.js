@@ -316,11 +316,14 @@ export function normalizeAnalysis(raw, {
     (detectedBio ? "biopolitical" : knownLens(defaultLens) || "strategic");
   const metaLayers = LAYER_META[lens] || LAYER_META.strategic;
   const rawLayers = canonicalLayersFor(obj, lens);
+  const rawLayerIds = rawLayers.map((layer) => scalar(layer?.id).trim());
 
   const selectedLayerIndexes = new Set();
+  const selectedLayerIds = new Set();
   const layers = metaLayers.map((ml, idx) => {
     const positional = rawLayers[idx];
-    const foundIndex = rawLayers.findIndex((x) => x?.id === ml.id);
+    const foundIndex = rawLayerIds.indexOf(ml.id);
+    if (foundIndex >= 0) selectedLayerIds.add(ml.id);
     const fallbackIndex = foundIndex < 0 && !positional?.id && isRecord(positional) ? idx : -1;
     const selectedIndex = foundIndex >= 0 ? foundIndex : fallbackIndex;
     if (selectedIndex >= 0) selectedLayerIndexes.add(selectedIndex);
@@ -332,12 +335,12 @@ export function normalizeAnalysis(raw, {
   const skipped = [];
   rawLayers.forEach((layer, index) => {
     if (selectedLayerIndexes.has(index)) return;
-    const id = isRecord(layer) ? scalar(layer.id).trim() : "";
+    const id = rawLayerIds[index];
     skipped.push({
       kind: "layer",
       index,
       id,
-      reason: !isRecord(layer) ? "malformed" : metaLayers.some((ml) => ml.id === id) ? "duplicate" : "unknown",
+      reason: !isRecord(layer) ? "malformed" : selectedLayerIds.has(id) ? "duplicate" : "unknown",
     });
   });
 
@@ -366,21 +369,19 @@ export function normalizeAnalysis(raw, {
     }];
   });
 
-  const rawConnections = connectionRecords(obj);
   const connectionField = Array.isArray(obj.connections) ? "connections" : "links";
-  rawConnections.forEach((entry, index) => {
-    if (entry && entry.from && entry.to) return;
-    skipped.push({
-      kind: "connection",
-      field: connectionField,
-      index,
-      from: isRecord(entry) ? scalar(entry.from).trim() : "",
-      to: isRecord(entry) ? scalar(entry.to).trim() : "",
-    });
-  });
-
-  const connections = rawConnections
-    .filter((c) => c && c.from && c.to)
+  const connections = connectionRecords(obj)
+    .filter((entry, index) => {
+      if (entry && (entry.from || entry.from === 0) && (entry.to || entry.to === 0)) return true;
+      skipped.push({
+        kind: "connection",
+        field: connectionField,
+        index,
+        from: isRecord(entry) ? scalar(entry.from).trim() : "",
+        to: isRecord(entry) ? scalar(entry.to).trim() : "",
+      });
+      return false;
+    })
     .map((c) => ({
       from: String(c.from),
       to: String(c.to),

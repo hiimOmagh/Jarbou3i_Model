@@ -90,6 +90,33 @@ import ar from "../src/locales/ar.js";
   ]);
   assert.ok(!("skipped" in withSkips), "skipped diagnostics stay out of the exported analysis shape");
   assert.deepEqual(skippedImportContent(normalizeAnalysis(structuredClone(stratFixture), { sourceAccess: "web" })), []);
+
+  const rawPaddedLayer = {
+    analysis_lens: "strategic",
+    layers: [{ id: " interests ", records: [{ id: "I1", title: "Revenue" }] }],
+  };
+  const beforePaddedLayer = structuredClone(rawPaddedLayer);
+  const paddedLayer = normalizeAnalysis(rawPaddedLayer);
+  assert.deepEqual(paddedLayer.layers[0].records.map(({ id }) => id), ["I1"]);
+  assert.deepEqual(skippedImportContent(paddedLayer), []);
+  assert.deepEqual(rawPaddedLayer, beforePaddedLayer);
+
+  const duplicateLayer = normalizeAnalysis({
+    ...rawPaddedLayer,
+    layers: [...rawPaddedLayer.layers, { id: "interests", records: [{ id: "I2", title: "Duplicate" }] }],
+  });
+  assert.deepEqual(duplicateLayer.layers[0].records.map(({ id }) => id), ["I1"]);
+  assert.deepEqual(skippedImportContent(duplicateLayer), [
+    { kind: "layer", index: 1, id: "interests", reason: "duplicate" },
+  ]);
+
+  const zeroEndpoints = normalizeAnalysis({
+    connections: [{ from: 0, to: 1 }, { from: 1, to: 0 }, { from: 0 }],
+  });
+  assert.deepEqual(zeroEndpoints.connections.map(({ from, to }) => [from, to]), [["0", "1"], ["1", "0"]]);
+  assert.deepEqual(skippedImportContent(zeroEndpoints), [
+    { kind: "connection", field: "connections", index: 2, from: "0", to: "" },
+  ]);
 }
 
 // 3. Epistemic gate & non-auto-verifying 1-pass repair patch.
