@@ -26,7 +26,7 @@ export function renderConnectionsSvg(analysis, conns, { t, loc }) {
     const refs = [...(recIndex[c.from]?.rec.refs || []), ...(recIndex[c.to]?.rec.refs || [])];
     return refs.some((eid) => {
       const ev = (analysis.evidence || []).find((x) => x.id === eid);
-      return !ev || (ev.status !== "verified" && ev.status !== "waived");
+      return !ev || ev.status !== "verified";
     });
   };
 

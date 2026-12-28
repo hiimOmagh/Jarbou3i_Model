@@ -81,7 +81,9 @@ function openWorkspace(workspace) {
   }
   const unsourced = new Set(Array.isArray(review?.unsourced_refs) ? review.unsourced_refs : []);
   analysis.unsourcedRefs = missingSourceIds(analysis).filter((id) => unsourced.has(id));
-  return session(workspace, analysis, review?.approved === true,
+  // An approval saved by an earlier version does not outlive a check added since.
+  const approved = review?.approved === true && computeGate(analysis, analysis).mode === "approved";
+  return session(workspace, analysis, approved,
     sourceModes.includes(review?.source_access) ? review.source_access : access || "web");
 }
 
