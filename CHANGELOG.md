@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Limited Sentry browser error reporting on the production site.
 - Rebuilt the production workbench UI around the validated `v11` / `0.1.0` 3-step Transit experience (`1. Ask -> 2. Explore -> 3. Export`) with AR (RTL default), EN, and FR parity and Daylight / Midnight Enamel themes.
 - Phase 1 landing with 1-click **Topic Starters**, `"Or explore a finished example first"` CTA, sticky Jarbou3i Mascot Guide rail, collapsible More Options (`context`, `analysisLang`, `depth`, `sourceAccess`), concise 1-pass fenced JSON prompt builder, and tolerant JSON/truncation import with a short continue prompt.
 - Phase 2 **At-a-Glance** brief (`Core finding`, `Who wants what & how`, `What would change the conclusion`), calm **Conceptual analysis** status (`SOURCE_MODE=none`), Transit Model Map (horizontal 6-station Strategic line, 9-station vertical spine for Biopolitics and mobile), `Case file` filterable records, RTL-aware SVG `Connections` graph with gap filter, and `Evidence & notes` with non-auto-verifying 1-pass repair proposals and `"Keep as unsourced claim"` safe exit.

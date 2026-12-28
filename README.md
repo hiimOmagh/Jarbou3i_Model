@@ -193,11 +193,12 @@ docs/                 Product, contract, and operations documentation
 
 ## Deployment and privacy
 
-The app is static: no backend, account, or tracking. Analyses and workspaces stay
-in the browser (IndexedDB) and are not encrypted. Material you send to an
-external AI assistant is governed by that provider's terms; do not submit
-sensitive material without authorization. Release and hosting requirements are
-in [Deployment and release operations](docs/operations/deployment.md).
+The app is static and requires no account. Analyses and workspaces stay in the
+browser (IndexedDB) without app-level encryption. The production site sends
+limited technical error reports to Sentry. See the [security policy](SECURITY.md#expected-network-behavior)
+for the fields included in those reports. Material you send to an external AI
+assistant is governed by that provider's terms. Release and hosting requirements
+are in [Deployment and release operations](docs/operations/deployment.md).
 
 Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: see
 [SECURITY.md](SECURITY.md). Release history: see [CHANGELOG.md](CHANGELOG.md).

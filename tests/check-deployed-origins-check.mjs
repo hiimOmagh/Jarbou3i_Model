@@ -13,7 +13,8 @@ const origin = "https://jarbou3i-model.pages.dev/";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const version = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url))).version;
-const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; manifest-src 'self'";
+const connect = "connect-src https://o4512425454206976.ingest.de.sentry.io/api/4512458523869264/envelope/";
+const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; ${connect}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; manifest-src 'self'`;
 let scenario = {};
 const server = http.createServer((_req, res) => {
   if (scenario.hang) { setTimeout(() => res.end("late"), 250); return; }
@@ -40,7 +41,7 @@ const fetchImpl = (_url, options) => fetch(localUrl, options);
 const cases = [
   ["good", {}, null],
   ["missing CSP", { headers: { "Content-Security-Policy": null } }, /CSP missing/],
-  ["network allowed", { headers: { "Content-Security-Policy": policy.replace("connect-src 'none'", "connect-src *") } }, /CSP mismatch/],
+  ["network allowed", { headers: { "Content-Security-Policy": policy.replace(connect, "connect-src *") } }, /CSP mismatch/],
   ["wrong SHA", { headers: { "X-Release-SHA": "b".repeat(40) } }, /release SHA mismatch/],
   ["missing SHA", { headers: { "X-Release-SHA": null } }, /release SHA mismatch/],
   ["wrong version", { version: "0.0.0" }, /version mismatch/],
@@ -86,7 +87,7 @@ try {
   const repository = fs.mkdtempSync(path.join(os.tmpdir(), "origin-policy-"));
   try {
     const git = (args) => execFileSync("git", args, { cwd: repository, encoding: "utf8" }).trim();
-    const changedPolicy = policy.replace("connect-src 'none'", "connect-src 'self'");
+    const changedPolicy = policy.replace(connect, "connect-src 'self'");
     const historicalHeaders = `/*\n  Content-Security-Policy: ${changedPolicy}\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n`;
     fs.writeFileSync(path.join(repository, "_headers"), historicalHeaders);
     git(["init", "--quiet"]); git(["add", "."]);

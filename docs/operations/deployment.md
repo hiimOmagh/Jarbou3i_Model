@@ -43,6 +43,11 @@ Cloudflare must publish the curated artifact built by the retained deployment-ar
 - Build command: `node scripts/build-pages-artifact.mjs`
 - Build output directory: `build/pages`
 
+The Pages build uses Node.js built-ins and copies the committed Sentry bundle.
+When changing the reporting code or upgrading the SDK, run `npm ci` and
+`npm run build:error-reporting`, then commit the regenerated files in
+`assets/vendor/`. The security and privacy gate checks that they match the source.
+
 The artifact includes `_headers`, so the response-header policy is preserved. Serving the repository root would publish `tests/`, `docs/`, `package.json`, and every other repository file on the production origin. Verify after each settings change that `https://jarbou3i-model.pages.dev/package.json` returns the application HTML fallback rather than the package manifest, and that the `content-security-policy` response header is still present.
 
 Under those controls, Cloudflare is downstream of the CI admission boundary: it deploys automatically only after a commit lawfully reaches protected `main`. If protection, required checks, the production branch, or bypass policy changes, automatic Cloudflare production deployment becomes untrusted and releases must stop until the control chain is restored.

@@ -27,7 +27,7 @@ Both generated prompts serialize topic and context as untrusted analytical mater
 
 Workspace analyses are stored in IndexedDB inside the current browser profile. They are not encrypted by the application, authenticated, remotely backed up, or protected from another person or process controlling that profile. Hash chains detect covered mutations during verification; they are not digital signatures and can be recomputed by a malicious local actor replacing the whole workspace. Export portable backups for important work and do not use a shared browser profile for sensitive analysis.
 
-The canonical Cloudflare Pages deployment applies the tracked restrictive response-header policy. Inline styles remain allowed until existing deterministic style attributes are removed; scripts and runtime connections remain self-only or denied. GitHub Pages deployment is retired; it ignores `_headers`, so any copy left there is not evidence that those response headers are enforced.
+The canonical Cloudflare Pages deployment applies the tracked response-header policy. It allows self-hosted scripts and limits runtime connections to the project's Sentry ingestion endpoint. Inline styles remain allowed until existing deterministic style attributes are removed. GitHub Pages deployment is retired and ignores `_headers`.
 
 ## Reporting
 
@@ -44,4 +44,4 @@ Include the app version, browser, minimal reproduction, expected result, and obs
 
 ## Expected network behavior
 
-The deployed application should function without runtime network calls. Any future analytics, API, font, CDN, or other external dependency must be documented and security-reviewed before release.
+The production site sends limited reports of uncaught browser errors to the project's Sentry endpoint in the EU. Reports include recognized error types, timestamps, and locations in deployed app scripts. The browser drops error messages, breadcrumbs, attachments, request data, and URL queries and fragments. Workspace content, AI prompts, and pasted text stay out of error reports. The connection exposes standard network metadata, including the browser's User-Agent and the connecting IP address. The SDK tells Sentry to skip IP inference. Reporting uses no analytics, performance tracing, or session replay. The app works if Sentry is unreachable. Any future external dependency must be documented and security-reviewed before release.

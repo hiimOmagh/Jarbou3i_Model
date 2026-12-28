@@ -5,9 +5,10 @@ browser. The workspace keeps imported history immutable, edits a separate
 draft, records review decisions in an append-only ledger, and changes canonical
 history only through an explicitly approved resolution transaction.
 
-Everything stays on the device. There is no account, authentication, telemetry,
-remote database, synchronization, or collaboration. Local data is not encrypted
-and is readable by anyone with access to the browser profile.
+Workspace data stays on the device and is readable by anyone with access to the
+browser profile. The production site sends limited browser error diagnostics.
+See the [security policy](../../SECURITY.md#expected-network-behavior) for the
+reported fields.
 
 ## Authority model
 

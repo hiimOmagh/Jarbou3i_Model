@@ -15,7 +15,7 @@ for (const token of [
   "Content-Security-Policy:",
   "default-src 'self'",
   "script-src 'self'",
-  "connect-src 'none'",
+  "connect-src https://o4512425454206976.ingest.de.sentry.io/api/4512458523869264/envelope/;",
   "frame-ancestors 'none'",
   "Permissions-Policy:",
   "Referrer-Policy: no-referrer",
