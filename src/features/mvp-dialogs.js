@@ -54,9 +54,9 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
       $("inspId").textContent = `${ev.id} · ${t(`ev_${ev.status}`)}`;
       $("inspTitle").textContent = loc(ev.title);
       $("inspBody").innerHTML = `
-        <p dir="auto"><strong>${escapeHtml(t("designLabel"))}:</strong> ${escapeHtml(loc(ev.design))}</p>
-        <p dir="auto" class="j-insp-p"><strong>${escapeHtml(t("limitsLabel"))}:</strong> ${escapeHtml(loc(ev.limits))}</p>
-        <p dir="auto" class="j-insp-p"><strong>${escapeHtml(t("counterLabel"))}:</strong> ${escapeHtml(loc(ev.counter))}</p>
+        <p dir="auto"><strong>${escapeHtml(t("designLabel"))}:</strong> ${escapeHtml(loc(ev.design) || t("notProvided"))}</p>
+        <p dir="auto" class="j-insp-p"><strong>${escapeHtml(t("limitsLabel"))}:</strong> ${escapeHtml(loc(ev.limits) || t("notProvided"))}</p>
+        <p dir="auto" class="j-insp-p"><strong>${escapeHtml(t("counterLabel"))}:</strong> ${escapeHtml(loc(ev.counter) || t("notProvided"))}</p>
         <div class="j-field j-insp-field">
           <label for="inpEvUrl">${escapeHtml(t("locatorLabel"))}</label>
           <input class="j-input" id="inpEvUrl" type="url" dir="ltr" value="${escapeHtml(ev.url || ev.proposedUrl || "")}" />

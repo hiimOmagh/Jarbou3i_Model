@@ -98,7 +98,7 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await page.locator('[data-tab="evidence"]').click();
     await page.locator('[data-ev-act$=":waived"]').click();
     await expect(page.locator(".j-ev-card")).toContainText("Unsourced claim");
-    await expect(status).toHaveText("Verify at least one source link");
+    await expect(status).toHaveText("Checks before verified export (1)");
     await page.locator("#btnGoP3").click();
     await expect(page.locator("#btnSignoff")).toBeDisabled();
 
@@ -158,13 +158,15 @@ test.describe("Jarbou3i 0.1.0 v11 workbench end-to-end flows", () => {
     await missing.getByRole("button", { name: "Keep as unsourced claim" }).click();
     await expect(missing.getByText("Unsourced claim", { exact: true })).toBeVisible();
     await page.locator("#btnGoP3").click();
-    await expect(signoff).toBeEnabled();
+    await expect(signoff).toBeDisabled();
 
     await page.reload();
     await showEvidence();
     await expect(missing.getByText("Unsourced claim", { exact: true })).toBeVisible();
     await page.locator("#btnGoP3").click();
-    await expect(signoff).toBeEnabled();
+    await expect(signoff).toBeDisabled();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnDlDraft").click()]);
+    expect(download.suggestedFilename()).toMatch(/-draft.html$/);
   });
 
   test("supports Conceptual Analysis mode cleanly without forcing fake links", async ({ page }) => {
