@@ -118,7 +118,8 @@ test("keeps older research hidden when the browser cannot list databases", async
   await seedOlderResearch(page);
   expect((await readDatabaseVersions(page))[dossierDatabase]).toBe(1);
   await page.addInitScript(() => {
-    Object.defineProperty(indexedDB, "databases", { value: undefined });
+    // On the prototype: WebKit can recreate the indexedDB wrapper and drop an own property.
+    Object.defineProperty(IDBFactory.prototype, "databases", { value: undefined, configurable: true });
   });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
