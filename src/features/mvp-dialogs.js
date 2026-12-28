@@ -16,11 +16,13 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     dlg.showModal();
   }
 
-  function cleanupDialogClose() {
+  function cleanupDialogClose(event) {
     const shell = $("appShell");
     if (shell) shell.inert = false;
     if (state.lastTrigger && typeof state.lastTrigger.focus === "function" && document.contains(state.lastTrigger)) {
       state.lastTrigger.focus();
+    } else if (event.currentTarget.id === "casesDialog") {
+      $("btnCases").focus();
     }
   }
 
@@ -159,7 +161,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     openDialog(replaceExample, trigger);
   }
 
-  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), $("olderResearchDialog"), replaceExample].forEach((dlg) => {
+  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), $("olderResearchDialog"), $("casesDialog"), replaceExample].forEach((dlg) => {
     if (dlg) dlg.addEventListener("close", cleanupDialogClose);
   });
   replaceExample.addEventListener("close", () => {

@@ -6,7 +6,7 @@ import { escapeHtml } from "../core/mvp-export.js";
 import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
 
-export function renderPhaseAsk(state, { t, tt, loc }) {
+export function renderPhaseAsk(state, { t, tt, loc, casesLabel, caseCount }) {
   const promptText = buildGeneratedPrompt({
     topic: state.topic,
     context: state.context,
@@ -68,6 +68,7 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
           <img src="assets/jarbou3i-mascot-192.png" width="52" height="52" decoding="sync" alt="" />
           <p class="j-guide-text">${escapeHtml(t("mascotHint"))}</p>
         </div>
+        <button class="j-btn" data-size="sm" ${caseCount === null ? "" : `data-case-count="${caseCount}"`} type="button" id="btnAskOpenLib" aria-haspopup="dialog" aria-controls="casesDialog">${escapeHtml(casesLabel)}</button>
         <div class="j-rail-note">
           ${ICONS.lock}
           <div>
@@ -180,7 +181,10 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
     </div>`;
 }
 
-export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings }) {
+export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings, openCases }) {
+  const casesButton = $("btnAskOpenLib");
+  casesButton.onclick = () => openCases(casesButton);
+
   const seeEx = $("btnSeeExample");
   if (seeEx) seeEx.onclick = () => loadExample(seeEx);
 
