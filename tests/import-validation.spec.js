@@ -44,8 +44,8 @@ test.describe("Runtime import validation", () => {
     await expect(page.locator("#phaseNav [data-phase='2']")).toHaveAttribute("aria-current", "step");
     const notice = page.locator("#skippedImportNotice");
     await expect(notice).toContainText("unknown_layer");
+    await expect(notice).toContainText("connections[0]");
     await expect(notice).toContainText("connections[1]");
-    await expect(notice).toContainText("connections[2]");
     await page.locator("#langAr").click();
     await expect(notice).toContainText("تخطّي");
     await page.locator("#langFr").click();
