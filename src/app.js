@@ -342,10 +342,10 @@ async function removeCaseSelection(id, nextId) {
 async function importAnalysis(data) {
   if (isWorkspaceBundle(data)) {
     // A bundle does not carry what is typed in Ask, so an edited draft stays unsaved.
+    const active = await workspaces.importBundle(data);
     const [topic, context, , sources] = JSON.parse(savedAskInputs);
     const edited = JSON.stringify([state.topic, state.context, state.suppliedSources]) !==
       JSON.stringify([topic, context, sources]);
-    const active = await workspaces.importBundle(data);
     activateWorkspace(active);
     if (!edited) savedAskInputs = askInputs();
     void savedCases.refresh();
