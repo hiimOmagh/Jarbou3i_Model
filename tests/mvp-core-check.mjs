@@ -6,9 +6,10 @@ import { buildGeneratedPrompt, buildContinuePrompt, buildRepairPrompt } from "..
 import { sourceUrl, isConceptualDraftAnalysis, computeGate, applyRepairPatchToAnalysis } from "../src/core/mvp-gate.js";
 import { escapeHtml, safeJsonForScript, buildExportReportHtml, buildCanonicalJsonPayload } from "../src/core/mvp-export.js";
 import { createWorkbenchWorkspaces } from "../src/core/mvp-workspace.js";
-import { createWorkspace, createWorkspaceBundle } from "../src/core/workspace-contract.js";
+import { createWorkspace, createWorkspaceBundle, WORKSPACE_FORMAT } from "../src/core/workspace-contract.js";
 import { createMemoryWorkspaceBackend, createWorkspaceRepository } from "../src/core/workspace-storage.js";
 import ar from "../src/locales/ar.js";
+import { PRODUCT_VERSION } from "./helpers/product-version.mjs";
 
 // 1. Tolerant JSON extraction (fenced, prose-wrapped, comments, trailing commas, truncated).
 {
@@ -42,7 +43,7 @@ import ar from "../src/locales/ar.js";
   assert.ok(normStrat.evidence.every((e) => e.status === "unverified"), "AI evidence must start unverified");
   const strategicSchema = JSON.parse(fs.readFileSync(new URL("../schema/strategic-analysis.schema.json", import.meta.url), "utf8"));
   const validate = new Ajv2020({ allErrors: true }).compile(strategicSchema);
-  const exported = buildCanonicalJsonPayload({ analysis: normStrat });
+  const exported = buildCanonicalJsonPayload({ analysis: normStrat, appVersion: PRODUCT_VERSION });
   assert.ok(validate(exported), JSON.stringify(validate.errors));
   assert.deepEqual(exported, stratFixture);
 
@@ -52,7 +53,7 @@ import ar from "../src/locales/ar.js";
   assert.deepEqual(skippedImportContent(analysisWithSkippedLink), [
     { kind: "connection", field: "links", index: 0, from: "", to: canonicalWithSkippedLink.links[0].to },
   ]);
-  const exportWithSkippedLink = buildCanonicalJsonPayload({ analysis: analysisWithSkippedLink });
+  const exportWithSkippedLink = buildCanonicalJsonPayload({ analysis: analysisWithSkippedLink, appVersion: PRODUCT_VERSION });
   assert.deepEqual(exportWithSkippedLink.links?.[0], canonicalWithSkippedLink.links[0]);
 
   const bioFixture = JSON.parse(fs.readFileSync(new URL("../fixtures/sample-analysis-bio-en.json", import.meta.url), "utf8"));
@@ -192,7 +193,7 @@ import ar from "../src/locales/ar.js";
   assert.ok(buildRepairPrompt({ subject: { title: "Test" }, layers: [], evidence: [{ id: "E1", title: "S1", status: "unverified" }] }).includes("E1"));
 }
 
-// 5. HTML & JSON export safety (XSS escaping + canonical script safety + version 0.1.0).
+// 5. HTML and JSON export safety, including product version metadata.
 {
   const malicious = {
     analysis_id: "xss-1",
@@ -210,13 +211,13 @@ import ar from "../src/locales/ar.js";
   const gate = computeGate(malicious, malicious);
   const t = (k) => ar[k] || k;
   const loc = (v) => (v && typeof v === "object" ? v.ar || v.en || "" : v || "");
-  assert.throws(() => buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc }));
+  assert.throws(() => buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc, appVersion: PRODUCT_VERSION }));
   // The same text in a valid analysis must be safe in the Verified report too.
   const valid = { ...malicious, evidence: [malicious.evidence[0]], layers: [{ ...malicious.layers[0], records: [{ ...malicious.layers[0].records[0], refs: ["E1"] }] }] };
-  const verifiedHtml = buildExportReportHtml({ analysis: valid, gate: computeGate(valid, valid), verified: true, t, loc, appVersion: "0.1.0" });
+  const verifiedHtml = buildExportReportHtml({ analysis: valid, gate: computeGate(valid, valid), verified: true, t, loc, appVersion: PRODUCT_VERSION });
   assert.ok(!verifiedHtml.includes("<script>alert(1)</script>"));
   assert.ok(!verifiedHtml.includes("</script><script>x()"));
-  const html = buildExportReportHtml({ analysis: malicious, gate, verified: false, t, loc, appVersion: "0.1.0" });
+  const html = buildExportReportHtml({ analysis: malicious, gate, verified: false, t, loc, appVersion: PRODUCT_VERSION });
   assert.ok(!html.includes("<script>alert(1)</script>"), "HTML title injected raw script tag");
   assert.ok(!html.includes("</script><script>x()"), "embedded script close tag escaped improperly");
   assert.ok(html.includes("\\u003c/script\\u003e"), "safeJsonForScript did not escape embedded script closing tag");
@@ -224,9 +225,9 @@ import ar from "../src/locales/ar.js";
   assert.ok(!html.includes('href="javascript:'));
   assert.equal(escapeHtml("<&\"'>"), "&lt;&amp;&quot;&#39;&gt;");
   assert.equal(safeJsonForScript("</script>"), '"\\u003c/script\\u003e"');
-  const jsonPayload = buildCanonicalJsonPayload({ analysis: malicious, appVersion: "0.1.0", exportedAt: "2026-12-06T00:00:00Z" });
+  const jsonPayload = buildCanonicalJsonPayload({ analysis: malicious, appVersion: PRODUCT_VERSION, exportedAt: "2026-12-06T00:00:00Z" });
   assert.equal(jsonPayload.artifact, "jarbou3i-workbench-analysis");
-  assert.equal(jsonPayload.app_version, "0.1.0");
+  assert.equal(jsonPayload.app_version, PRODUCT_VERSION);
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
 }
 
@@ -323,6 +324,118 @@ for (const [second, approved] of [["verified", true], ["waived", false]]) {
     }
     if (local) assert.deepEqual(restored.workspace, local.workspace);
   }
+}
+
+// 8. Saved cases expose current gate and revision state without changing older records.
+{
+  const raw = {
+    analysis_id: "saved-case",
+    analysis_lens: "strategic",
+    language: "en",
+    subject: { title: "Saved case", context: "Regional trade" },
+    layers: [{ id: "interests", records: [{ id: "I1", title: "Trade", refs: ["E1"] }] }],
+    sources: [{ id: "E1", title: "Source", url: "https://example.org/report" }],
+  };
+  const repository = createWorkspaceRepository({ backend: createMemoryWorkspaceBackend() });
+  const workspaces = createWorkbenchWorkspaces({ repository });
+  const legacy = await workspaces.create(raw, normalizeAnalysis(raw, { sourceAccess: "web" }), "web", []);
+  const paired = await workspaces.create(raw, normalizeAnalysis(raw, { sourceAccess: "web" }), "web", [], { pairId: "pair-1" });
+  const id = paired.workspace.workspace_id;
+  assert.equal(Object.hasOwn(legacy.workspace.metadata, "pairId"), false);
+  assert.deepEqual((await workspaces.restore(legacy.workspace.workspace_id)).workspace, legacy.workspace);
+  assert.equal((await workspaces.restore(id)).workspace.metadata.pairId, "pair-1");
+  await assert.rejects(() => workspaces.create(raw, paired.analysis, "web", [], { pairId: false }), { code: "INVALID_PAIR_ID" });
+  const listEntries = async () => (await workspaces.list()).entries;
+  assert.equal((await listEntries()).length, 2);
+
+  const firstView = (await listEntries()).find((entry) => entry.id === id);
+  assert.equal(firstView.revision, 1);
+  assert.equal(firstView.pairId, "pair-1");
+  assert.equal(firstView.context, "Regional trade");
+  assert.equal(firstView.lens, "strategic");
+  assert.equal(firstView.gate.mode, "needs_check");
+  paired.analysis.evidence[0].status = "verified";
+  await workspaces.saveReview(paired, true);
+  const reviewed = (await listEntries()).find((entry) => entry.id === id);
+  assert.equal(reviewed.revision, 2);
+  assert.equal(reviewed.gate.mode, "approved");
+  await assert.rejects(() => workspaces.remove(id), { code: "EXPECTED_REVISION_REQUIRED" });
+  await assert.rejects(() => workspaces.remove(id, { expectedRevision: firstView.revision }), { code: "WRITE_CONFLICT" });
+  const bundle = await workspaces.exportBundle(id);
+  assert.deepEqual(bundle.workspace, paired.workspace);
+
+  await assert.rejects(() => workspaces.importBundle(bundle, { requireNew: true }), { code: "WORKSPACE_EXISTS" });
+  const otherVersion = structuredClone(bundle.workspace);
+  otherVersion.metadata.title = "Renamed";
+  otherVersion.repository_revision += 1;
+  const otherBundle = await createWorkspaceBundle(otherVersion);
+  await assert.rejects(() => workspaces.importBundle(otherBundle, { requireNew: true }), { code: "WORKSPACE_VERSION_CONFLICT" });
+  assert.deepEqual(await repository.get(id), paired.workspace);
+  assert.equal(await workspaces.remove(id, { expectedRevision: reviewed.revision }), true);
+  assert.equal(await workspaces.remove(id, { expectedRevision: reviewed.revision }), false);
+  await assert.rejects(() => workspaces.exportBundle(id), { code: "WORKSPACE_NOT_FOUND" });
+
+  const remaining = await repository.listRecords();
+  const damaged = structuredClone(bundle);
+  damaged.workspace.metadata.pairId = "tampered";
+  await assert.rejects(() => workspaces.importBundle(damaged, { requireNew: true }), { code: "BUNDLE_CHECKSUM_MISMATCH" });
+  assert.deepEqual(await repository.listRecords(), remaining);
+
+  const imported = await workspaces.importBundle(JSON.stringify(bundle), { requireNew: true });
+  assert.equal(imported.approved, false);
+  assert.equal(imported.analysis.evidence[0].status, "unverified");
+  assert.equal(imported.workspace.metadata.pairId, "pair-1");
+  assert.deepEqual(imported.workspace.revisions, paired.workspace.revisions);
+  assert.equal((await listEntries()).find((entry) => entry.id === id).gate.mode, "needs_check");
+
+  // A newer copy that differs only in review work is not "already saved".
+  const reviewedCopy = structuredClone(imported.workspace);
+  reviewedCopy.repository_revision += 1;
+  reviewedCopy.metadata.workbench_review.evidence[0] = {
+    ...reviewedCopy.metadata.workbench_review.evidence[0], status: "disputed", url: "https://example.org/corrected",
+  };
+  const reviewedCopyBundle = await createWorkspaceBundle(reviewedCopy);
+  await assert.rejects(() => workspaces.importBundle(reviewedCopyBundle, { requireNew: true }),
+    { code: "WORKSPACE_VERSION_CONFLICT" });
+
+  // Format 0 records read the same every time, including date-only timestamps.
+  const dated = createWorkbenchWorkspaces({
+    repository: createWorkspaceRepository({
+      backend: createMemoryWorkspaceBackend([{
+        format: WORKSPACE_FORMAT, format_version: 0, workspace_id: "date-only",
+        updated_at: "2020-12-01", analysis: paired.workspace.working_draft.canonical_payload,
+      }]),
+    }),
+  });
+  assert.equal((await dated.list()).unreadableCount, 0);
+  await assert.rejects(async () => dated.importBundle(await dated.exportBundle("date-only"), { requireNew: true }),
+    { code: "WORKSPACE_EXISTS" });
+
+  const malformedDate = structuredClone(imported.workspace);
+  malformedDate.metadata.updated_at = { toString: null };
+  const invalidDateBundle = await createWorkspaceBundle(malformedDate);
+  const before = await repository.listRecords();
+  await assert.rejects(() => workspaces.importBundle(invalidDateBundle, { requireNew: true }), { code: "INVALID_TIMESTAMP" });
+  assert.deepEqual(await repository.listRecords(), before);
+
+  const oldId = "legacy-format-zero";
+  const oldRow = {
+    format: WORKSPACE_FORMAT, format_version: 0, workspace_id: oldId,
+    updated_at: "2020-12-01T10:00:00.000Z",
+    analysis: paired.workspace.working_draft.canonical_payload,
+  };
+  // Previously saved malformed timestamps can still be read and sorted safely.
+  const malformedId = { ...malformedDate, workspace_id: 7 };
+  const seededRepository = createWorkspaceRepository({
+    backend: createMemoryWorkspaceBackend([malformedDate, oldRow, legacy.workspace, malformedId]),
+  });
+  const seeded = createWorkbenchWorkspaces({ repository: seededRepository });
+  const { entries, unreadableCount } = await seeded.list();
+  assert.deepEqual(entries.map(({ id }) => id), [legacy.workspace.workspace_id, oldId, id]);
+  assert.equal(unreadableCount, 1);
+  assert.equal((await seeded.restore(null)).workspace.workspace_id, legacy.workspace.workspace_id);
+  assert.equal((await seeded.restore(oldId, { fallback: false })).workspace.workspace_id, oldId);
+  assert.equal(await seeded.remove(oldId, { expectedRevision: 1 }), true);
 }
 
 console.log("MVP core modules checks passed.");

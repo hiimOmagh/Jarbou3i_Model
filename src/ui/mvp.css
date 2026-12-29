@@ -299,6 +299,37 @@
 .j-glance-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .j-glance-title-wrap { max-width: min(68ch, 100%); width: 100%; min-width: 0; }
 .j-glance-title { margin-top: 6px; }
+.j-lens-interchange {
+  display: grid;
+  justify-items: start;
+  gap: var(--j-s-3);
+  min-width: 0;
+}
+.j-lens-interchange:empty { display: none; }
+.j-lens-seg { max-width: 100%; }
+.j-lens-seg > button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  padding-block: var(--j-s-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.j-lens-seg > button > span { font-size: var(--j-t-12); font-weight: 400; }
+.j-partner-fold {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.j-partner-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--j-s-3);
+  padding: 0 var(--j-s-4) var(--j-s-4);
+  overflow-wrap: anywhere;
+}
+.j-partner-body > ul { padding-inline-start: var(--j-s-5); }
+
 .j-glance-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
@@ -554,6 +585,30 @@ dialog.j-dialog.j-dialog-wide { width: min(880px, 95vw); }
   padding: var(--j-s-3) var(--j-s-5);
   border-block-start: 1px solid var(--j-line);
 }
+.j-saved-cases-body > * + * { margin-block-start: var(--j-s-3); }
+.j-saved-cases-body [data-case-filter][aria-pressed="true"] { border-color: var(--j-signal); background: var(--j-signal-wash); }
+.j-saved-cases-list { list-style: none; padding: 0; display: grid; gap: var(--j-s-3); }
+.j-saved-cases-list:empty { display: none; }
+.j-saved-case {
+  padding: var(--j-s-3);
+  border: 1px solid var(--j-line);
+  border-inline-start: var(--j-rule) solid var(--j-l2);
+  border-radius: var(--j-r-2);
+  background: var(--j-panel);
+  overflow-wrap: anywhere;
+}
+.j-saved-case[data-lens="biopolitical"] { border-inline-start-color: var(--j-l5); }
+.j-saved-case[data-active="true"] { background: var(--j-raise); }
+.j-saved-case-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--j-s-2);
+  margin-block-end: var(--j-s-2);
+}
+.j-saved-case-head time { color: var(--j-fg-muted); font-size: var(--j-t-12); }
+.j-saved-case [data-case-confirm] { color: var(--j-crit); }
 .j-insp-detail { margin-bottom: 12px; }
 .j-insp-meta { margin-bottom: 12px; }
 .j-insp-label { margin-top: 8px; }

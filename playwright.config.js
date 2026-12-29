@@ -9,6 +9,7 @@ const workerOverride = Number.parseInt(process.env.PLAYWRIGHT_WORKERS || '', 10)
 const workerCount = Number.isInteger(workerOverride) && workerOverride > 0
   ? workerOverride
   : DEFAULT_BROWSER_WORKERS;
+const chromiumOnlyMatrix = '**/release-matrix.spec.js';
 
 export default defineConfig({
   testDir: './tests',
@@ -49,10 +50,11 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'], channel: 'chromium' }
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox', testIgnore: chromiumOnlyMatrix, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: chromiumOnlyMatrix, use: { ...devices['Desktop Safari'] } },
     {
       name: 'mobile-chrome',
+      testIgnore: chromiumOnlyMatrix,
       use: { ...devices['Pixel 5'], channel: 'chromium' }
     }
   ]

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { PRODUCT_VERSION } from "./helpers/product-version.mjs";
 
 test("runs under the production content security policy without violations", async ({ page }) => {
   await page.addInitScript(() => {
@@ -14,14 +15,14 @@ test("runs under the production content security policy without violations", asy
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 });
 
-test("Jarbou3i Model v0.1.0 core flow", async ({ page }) => {
+test("Jarbou3i Model core flow", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator("#btnSeeExample")).toBeVisible();
-  await expect(page.locator("meta[name='app-version']")).toHaveAttribute("content", "0.1.0");
+  await expect(page.locator("meta[name='app-version']")).toHaveAttribute("content", PRODUCT_VERSION);
 
   const platform = await page.evaluate(() => window.Jarbou3iPlatformDiagnostics?.inspect());
   expect(platform?.runtimeVersion).toBe("1.0.0");
-  expect(platform?.appVersion).toBe("0.1.0");
+  expect(platform?.appVersion).toBe(PRODUCT_VERSION);
   expect(platform?.lenses.map((lens) => lens.id)).toEqual(["strategic", "biopolitical"]);
   expect(platform?.performance.measures.map((measure) => measure.name)).toEqual(
     expect.arrayContaining(["boot.initialize", "render.shell", "render.phase"]),

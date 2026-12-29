@@ -36,6 +36,27 @@ button,input,select{font:inherit}
 
 button{cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.52;filter:saturate(.7)}
+
+.j-older-research-notice {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: var(--j-s-2) var(--j-s-5);
+}
+.j-older-research-notice,
+.j-older-research-actions,
+.j-older-research-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--j-s-2) var(--j-s-4);
+}
+.j-older-research-notice, .j-older-research-row { justify-content: space-between; }
+.j-older-research-notice[hidden], .j-older-research-menu[hidden] { display: none; }
+.j-older-research-notice p { margin: 0; }
+.j-older-research-list { list-style: none; padding: 0; margin: var(--j-s-4) 0 0; }
+.j-older-research-row { border-block-start: 1px solid var(--j-line); padding-block: var(--j-s-3); overflow-wrap: anywhere; }
+.j-older-research-date { color: var(--j-fg-muted); font-size: var(--j-t-12); }
+
 .hide{display:none!important}.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:var(--j-font-ui)}
 .app{max-width:1380px;margin:0 auto;padding:24px 20px 86px}
 

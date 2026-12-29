@@ -6,8 +6,8 @@ import { escapeHtml } from "../core/mvp-export.js";
 import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
 
-export function renderPhaseAsk(state, { t, tt, loc }) {
-  const promptText = buildGeneratedPrompt({
+function askPrompt(state) {
+  const prompt = buildGeneratedPrompt({
     topic: state.topic,
     context: state.context,
     lens: state.lens,
@@ -17,6 +17,11 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
     suppliedSources: state.suppliedSources,
     layerMeta: LAYER_META,
   });
+  return state.handoff ? `${prompt}\n\nUse this exact value for subject.title: ${JSON.stringify(state.handoff.topic)}` : prompt;
+}
+
+export function renderPhaseAsk(state, { t, tt, loc, casesLabel, caseCount }) {
+  const promptText = askPrompt(state);
 
   const b = state.importBanner;
   const bannerHtml = b
@@ -68,6 +73,7 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
           <img src="assets/jarbou3i-mascot-192.png" width="52" height="52" decoding="sync" alt="" />
           <p class="j-guide-text">${escapeHtml(t("mascotHint"))}</p>
         </div>
+        <button class="j-btn" data-size="sm" ${caseCount === null ? "" : `data-case-count="${caseCount}"`} type="button" id="btnAskOpenLib" aria-haspopup="dialog" aria-controls="casesDialog">${escapeHtml(casesLabel)}</button>
         <div class="j-rail-note">
           ${ICONS.lock}
           <div>
@@ -79,6 +85,10 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
 
       <div>
         <section class="j-platform-sec" data-tone="${state.topicError ? "crit" : "idle"}">
+          ${state.handoff ? `<div class="j-note" data-tone="signal" id="lensHandoffNote">
+            <p class="j-note-body">${escapeHtml(t("lensHandoffReady"))}</p>
+            <button class="j-btn" data-size="sm" type="button" id="btnCancelLensHandoff">${escapeHtml(t("lensCancelHandoff"))}</button>
+          </div>` : ""}
           <h2 class="j-headline j-sec-head">${escapeHtml(t("step1Heading"))}</h2>
           <div class="j-field">
             <label for="inpTopic">${escapeHtml(t("topicLabel"))}</label>
@@ -180,14 +190,23 @@ export function renderPhaseAsk(state, { t, tt, loc }) {
     </div>`;
 }
 
-export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings }) {
+export function bindPhaseAskEvents(state, {
+  $, t, tt, loc, render, loadExample, showToast, copyText, importAnalysis, persistSettings, openCases,
+  clearLensHandoff, changeHandoffInputs, cancelLensHandoff,
+}) {
+  const casesButton = $("btnAskOpenLib");
+  casesButton.onclick = () => openCases(casesButton);
+
   const seeEx = $("btnSeeExample");
   if (seeEx) seeEx.onclick = () => loadExample(seeEx);
+  const cancelHandoff = $("btnCancelLensHandoff");
+  if (cancelHandoff) cancelHandoff.onclick = cancelLensHandoff;
 
   document.querySelectorAll("[data-starter-id]").forEach((b) => {
     b.onclick = () => {
       const st = TOPIC_STARTERS.find((x) => x.id === b.dataset.starterId);
       if (!st) return;
+      clearLensHandoff();
       state.lens = st.lens;
       state.topic = loc(st.title);
       state.context = loc(st.context);
@@ -199,18 +218,7 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
 
   const refreshPrompt = () => {
     const out = $("promptOut");
-    if (out) {
-      out.textContent = buildGeneratedPrompt({
-        topic: state.topic,
-        context: state.context,
-        lens: state.lens,
-        analysisLang: state.analysisLang,
-        depth: state.depth,
-        sourceAccess: state.sourceAccess,
-        suppliedSources: state.suppliedSources,
-        layerMeta: LAYER_META,
-      });
-    }
+    if (out) out.textContent = askPrompt(state);
   };
 
   const inpT = $("inpTopic");
@@ -218,6 +226,7 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
     inpT.oninput = (e) => {
       state.topic = e.target.value;
       state.topicError = false;
+      changeHandoffInputs();
       refreshPrompt();
     };
   }
@@ -239,7 +248,7 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
   const selD = $("selDepth");
   if (selD) selD.onchange = (e) => { state.depth = e.target.value; render(); };
   document.querySelectorAll('input[name="lensChoice"]').forEach((r) => {
-    r.onchange = (e) => { state.lens = e.target.value; render(); };
+    r.onchange = (e) => { state.lens = e.target.value; changeHandoffInputs(); render(); };
   });
   document.querySelectorAll('input[name="srcAccess"]').forEach((r) => {
     r.onchange = (e) => { state.sourceAccess = e.target.value; render(); };
@@ -301,7 +310,7 @@ export function bindPhaseAskEvents(state, { $, t, tt, loc, render, loadExample, 
           return;
         }
         if (!res.ok) throw new Error(res.error);
-        await importAnalysis(res.data);
+        if (await importAnalysis(res.data) === false) return;
         state.importBanner = res.repairs
           ? { kind: "ok", title: t("savedToast"), msg: tt("importRecovered", { n: res.repairs }) }
           : null;

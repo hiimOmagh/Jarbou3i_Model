@@ -12,6 +12,7 @@ import { cloneSample } from "../src/features/topic-starters.js";
 import { unsourcedClaims } from "../src/core/mvp-integrity.js";
 import { bindPhaseExportEvents } from "../src/features/phase-export.js";
 import en from "../src/locales/en.js";
+import { PRODUCT_VERSION } from "./helpers/product-version.mjs";
 
 const json = (file) => JSON.parse(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
 const strategic = json("../fixtures/sample-analysis-en.json");
@@ -133,7 +134,7 @@ await check("link to a contradiction, scenario or assumption is valid", () => {
     assert.deepEqual(computeGate(incomplete).broken, []);
     assert.equal(mode(incomplete), "needs_check");
     // The Workbench JSON does not carry those sections, so it must keep their IDs.
-    const again = load(buildCanonicalJsonPayload({ analysis: incomplete }).analysis);
+    const again = load(buildCanonicalJsonPayload({ analysis: incomplete, appVersion: PRODUCT_VERSION }).analysis);
     assert.deepEqual(computeGate(again).broken, []);
     assert.equal(mode(again), "needs_check");
   }
@@ -179,7 +180,8 @@ await check("workbench format: an ID used twice blocks even when no link uses it
 await check("exported drafts of the samples gain no duplicate ID when imported again", () => {
   for (const raw of [strategic, biopolitical]) {
     const incomplete = load(change(raw, (a) => { delete a.subject; }));
-    assert.deepEqual(computeGate(load(buildCanonicalJsonPayload({ analysis: incomplete }).analysis)).broken, []);
+    const exported = buildCanonicalJsonPayload({ analysis: incomplete, appVersion: PRODUCT_VERSION });
+    assert.deepEqual(computeGate(load(exported.analysis)).broken, []);
   }
 });
 await check("built-in examples contain no broken reference", () => {
@@ -203,9 +205,10 @@ await check("odd input never throws", () => {
 // 4. Unsourced choices persist as draft decisions, never as publication permission.
 function assertDraftOnly(analysis) {
   assert.equal(mode(analysis, true), "needs_check");
-  assert.throws(() => buildExportReportHtml({ analysis, gate: {mode: "approved"}, verified: true, t, loc }));
-  assert.ok(buildExportReportHtml({ analysis, gate: computeGate(analysis), verified: false, t, loc }));
-  assert.ok(buildCanonicalJsonPayload({ analysis }));
+  const report = { analysis, t, loc, appVersion: PRODUCT_VERSION };
+  assert.throws(() => buildExportReportHtml({ ...report, gate: {mode: "approved"}, verified: true }));
+  assert.ok(buildExportReportHtml({ ...report, gate: computeGate(analysis) }));
+  assert.ok(buildCanonicalJsonPayload({ analysis, appVersion: PRODUCT_VERSION }));
   // Exercise the real event guard, including a forced stale approval.
   const button = {};
   bindPhaseExportEvents({analysis, humanApproved: analysis}, {
@@ -307,7 +310,7 @@ for (const [get, field, status, values] of bioRules) for (const value of values)
     if (flagged) assertDraftOnly(analysis);
     else {
       assert.equal(mode(analysis), "eligible");
-      assert.ok(buildExportReportHtml({analysis, gate: computeGate(analysis, analysis), verified: true, t, loc}));
+      assert.ok(buildExportReportHtml({ analysis, gate: computeGate(analysis, analysis), verified: true, t, loc, appVersion: PRODUCT_VERSION }));
     }
   });
 }
@@ -328,8 +331,9 @@ await check("a change after approval closes the gate", () => {
 await check("the report builder refuses a Verified report for a broken analysis", () => {
   const analysis = load(seeded("strategic"));
   const gate = { mode: "approved" };
-  assert.throws(() => buildExportReportHtml({ analysis, gate, verified: true, t, loc }));
-  const draft = buildExportReportHtml({ analysis, gate: computeGate(analysis, analysis), verified: false, t, loc });
+  const report = { analysis, t, loc, appVersion: PRODUCT_VERSION };
+  assert.throws(() => buildExportReportHtml({ ...report, gate, verified: true }));
+  const draft = buildExportReportHtml({ ...report, gate: computeGate(analysis, analysis) });
   assert.ok(draft.includes('data-publication-gate="needs_check"'));
   assert.ok(!draft.includes(t("status_approved")));
 });

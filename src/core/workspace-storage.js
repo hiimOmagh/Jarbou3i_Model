@@ -1,6 +1,6 @@
 /* Durable workspace storage abstraction with optimistic concurrency. */
 
-import { migrateWorkspace, verifyWorkspace, WorkspaceContractError } from "./workspace-contract.js";
+import { compareWorkspaceDates, migrateWorkspace, verifyWorkspace, WorkspaceContractError, WORKSPACE_FORMAT } from "./workspace-contract.js";
 
 export const WORKSPACE_DATABASE_NAME = "jarbou3i-model-workspaces";
 export const WORKSPACE_DATABASE_VERSION = 2;
@@ -18,6 +18,21 @@ export class WorkspaceStorageError extends Error {
 
 function storageError(code, message, cause) {
   return new WorkspaceStorageError(code, message, cause);
+}
+
+function currentRevision(workspace) {
+  if (workspace?.format === WORKSPACE_FORMAT && workspace.format_version === 0) {
+    const revision = workspace.repository_revision;
+    return Number.isInteger(revision) && revision > 0 ? revision : 1;
+  }
+  return workspace?.repository_revision;
+}
+
+function assertWrite(current, { expectedRevision = null, createOnly = false }) {
+  if (createOnly && current) throw storageError("WORKSPACE_EXISTS", "Workspace already exists.");
+  if (expectedRevision !== null && currentRevision(current) !== expectedRevision) {
+    throw storageError("WRITE_CONFLICT", "Workspace changed in another browser context.");
+  }
 }
 
 export function requestResult(request) {
@@ -98,10 +113,14 @@ export function createIndexedDbWorkspaceBackend({
     }
   }
 
-  async function transaction(mode, operation) {
+  async function transaction(mode, operation, { includeRecovery = false } = {}) {
     try {
       const database = await open();
-      const tx = database.transaction(WORKSPACE_STORE_NAME, mode);
+      const stores = [WORKSPACE_STORE_NAME];
+      if (includeRecovery && database.objectStoreNames.contains(RECOVERY_JOURNAL_STORE_NAME)) {
+        stores.push(RECOVERY_JOURNAL_STORE_NAME);
+      }
+      const tx = database.transaction(stores, mode);
       const store = tx.objectStore(WORKSPACE_STORE_NAME);
       const result = await operation(store, tx);
       await transactionDone(tx);
@@ -119,18 +138,22 @@ export function createIndexedDbWorkspaceBackend({
     async get(id) {
       return transaction("readonly", (store) => requestResult(store.get(id)));
     },
-    async put(value, { expectedRevision = null, createOnly = false } = {}) {
+    async put(value, { replacement, ...options } = {}) {
       return transaction("readwrite", async (store, tx) => {
-        const current = await requestResult(store.get(value.workspace_id));
-        if (createOnly && current) {
-          tx.abort();
-          throw storageError("WORKSPACE_EXISTS", "Workspace already exists.");
+        assertWrite(await requestResult(store.get(value.workspace_id)), options);
+        if (replacement) {
+          const current = await requestResult(store.get(replacement.value.workspace_id));
+          assertWrite(current, replacement);
+          try {
+            const updates = [store.put(structuredClone(replacement.value)), store.put(structuredClone(value))];
+            await Promise.all(updates.map(requestResult));
+          } catch (error) {
+            try { tx.abort(); } catch { /* IndexedDB may already have aborted. */ }
+            throw error;
+          }
+        } else {
+          await requestResult(store.put(structuredClone(value)));
         }
-        if (expectedRevision !== null && current?.repository_revision !== expectedRevision) {
-          tx.abort();
-          throw storageError("WRITE_CONFLICT", "Workspace changed in another browser context.");
-        }
-        await requestResult(store.put(structuredClone(value)));
         return structuredClone(value);
       });
     },
@@ -138,13 +161,16 @@ export function createIndexedDbWorkspaceBackend({
       return transaction("readwrite", async (store, tx) => {
         const current = await requestResult(store.get(id));
         if (!current) return false;
-        if (expectedRevision !== null && current.repository_revision !== expectedRevision) {
+        if (expectedRevision !== null && currentRevision(current) !== expectedRevision) {
           tx.abort();
           throw storageError("WRITE_CONFLICT", "Workspace changed in another browser context.");
         }
         await requestResult(store.delete(id));
+        if (tx.objectStoreNames.contains(RECOVERY_JOURNAL_STORE_NAME)) {
+          await requestResult(tx.objectStore(RECOVERY_JOURNAL_STORE_NAME).delete(id));
+        }
         return true;
-      });
+      }, { includeRecovery: true });
     },
     async clear() {
       return transaction("readwrite", async (store) => {
@@ -165,19 +191,20 @@ export function createMemoryWorkspaceBackend(initial = []) {
     kind: "memory",
     async list() { return [...values.values()].map((value) => structuredClone(value)); },
     async get(id) { return values.has(id) ? structuredClone(values.get(id)) : undefined; },
-    async put(value, { expectedRevision = null, createOnly = false } = {}) {
-      const current = values.get(value.workspace_id);
-      if (createOnly && current) throw storageError("WORKSPACE_EXISTS", "Workspace already exists.");
-      if (expectedRevision !== null && current?.repository_revision !== expectedRevision) {
-        throw storageError("WRITE_CONFLICT", "Workspace changed in another browser context.");
+    async put(value, { replacement, ...options } = {}) {
+      assertWrite(values.get(value.workspace_id), options);
+      const saved = structuredClone(value);
+      if (replacement) {
+        assertWrite(values.get(replacement.value.workspace_id), replacement);
+        values.set(replacement.value.workspace_id, structuredClone(replacement.value));
       }
-      values.set(value.workspace_id, structuredClone(value));
-      return structuredClone(value);
+      values.set(value.workspace_id, saved);
+      return structuredClone(saved);
     },
     async delete(id, { expectedRevision = null } = {}) {
       const current = values.get(id);
       if (!current) return false;
-      if (expectedRevision !== null && current.repository_revision !== expectedRevision) {
+      if (expectedRevision !== null && currentRevision(current) !== expectedRevision) {
         throw storageError("WRITE_CONFLICT", "Workspace changed in another browser context.");
       }
       return values.delete(id);
@@ -189,6 +216,16 @@ export function createMemoryWorkspaceBackend(initial = []) {
 
 export function createWorkspaceRepository({ backend, cryptoImpl } = {}) {
   if (!backend) throw new TypeError("Workspace repository requires a storage backend.");
+  async function verifyReplacement(workspace, expectedRevision) {
+    if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
+      throw storageError("EXPECTED_REVISION_REQUIRED", "Safe replacement requires the previously read repository revision.");
+    }
+    const verified = await verifyWorkspace(workspace, { cryptoImpl });
+    if (verified.repository_revision !== expectedRevision + 1) {
+      throw storageError("INVALID_REVISION_INCREMENT", "Workspace replacement must increment repository revision exactly once.");
+    }
+    return verified;
+  }
   return Object.freeze({
     backendKind: backend.kind || "custom",
     async list({ includeArchived = false } = {}) {
@@ -201,14 +238,14 @@ export function createWorkspaceRepository({ backend, cryptoImpl } = {}) {
           return {
             verified: null,
             integrity_status: "corrupt",
-            workspace_id: String(item?.workspace_id || ""),
+            workspace_id: typeof item?.workspace_id === "string" ? item.workspace_id : "",
             error_code: String(error?.code || "WORKSPACE_INTEGRITY_FAILED"),
           };
         }
       }));
       return inspected
         .filter((entry) => entry.verified ? (includeArchived || !entry.verified.metadata?.archived_at) : true)
-        .sort((a, b) => String(b.verified?.metadata?.updated_at || "").localeCompare(String(a.verified?.metadata?.updated_at || "")))
+        .sort((a, b) => compareWorkspaceDates(b.verified?.metadata?.updated_at, a.verified?.metadata?.updated_at))
         .map((entry) => entry.verified ? {
           workspace_id: entry.verified.workspace_id,
           repository_revision: entry.verified.repository_revision,
@@ -223,22 +260,26 @@ export function createWorkspaceRepository({ backend, cryptoImpl } = {}) {
           error_code: entry.error_code,
         });
     },
+    // Read-only: every stored record exactly as saved, damaged or older ones
+    // included, so an export can carry what the checked list() leaves out.
+    async listRecords() {
+      return backend.list();
+    },
     async get(id) {
       const value = await backend.get(id);
       return value ? migrateWorkspace(value, { cryptoImpl }) : undefined;
     },
-    async create(workspace) {
+    async create(workspace, { replacement } = {}) {
       const verified = await verifyWorkspace(workspace, { cryptoImpl });
+      if (replacement) {
+        const { expectedRevision, workspace: source } = replacement;
+        const value = await verifyReplacement(source, expectedRevision);
+        return backend.put(verified, { createOnly: true, replacement: { value, expectedRevision } });
+      }
       return backend.put(verified, { createOnly: true });
     },
     async replace(workspace, { expectedRevision } = {}) {
-      if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
-        throw storageError("EXPECTED_REVISION_REQUIRED", "Safe replacement requires the previously read repository revision.");
-      }
-      const verified = await verifyWorkspace(workspace, { cryptoImpl });
-      if (verified.repository_revision !== expectedRevision + 1) {
-        throw storageError("INVALID_REVISION_INCREMENT", "Workspace replacement must increment repository revision exactly once.");
-      }
+      const verified = await verifyReplacement(workspace, expectedRevision);
       return backend.put(verified, { expectedRevision });
     },
     async remove(id, { expectedRevision } = {}) {

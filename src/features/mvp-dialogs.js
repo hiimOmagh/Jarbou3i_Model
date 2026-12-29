@@ -6,7 +6,7 @@ import { applyRepairPatchToAnalysis, isConceptualDraftAnalysis, sourceUrl } from
 import { escapeHtml } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 
-export function createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview, showExample }) {
+export function createDialogsController(state, { $, t, tt, loc, appVersion, render, showToast, copyText, saveReview, showExample }) {
   const replaceExample = $("replaceExampleDialog");
   function openDialog(dlg, trigger) {
     if (!dlg || dlg.open) return;
@@ -16,11 +16,13 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     dlg.showModal();
   }
 
-  function cleanupDialogClose() {
+  function cleanupDialogClose(event) {
     const shell = $("appShell");
     if (shell) shell.inert = false;
     if (state.lastTrigger && typeof state.lastTrigger.focus === "function" && document.contains(state.lastTrigger)) {
       state.lastTrigger.focus();
+    } else if (event.currentTarget.id === "casesDialog") {
+      $("btnCases").focus();
     }
   }
 
@@ -133,7 +135,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
   }
 
   function openCouncil(trigger) {
-    $("councilTitle").textContent = t("councilTitle");
+    $("councilTitle").textContent = tt("councilTitle", { version: appVersion });
     $("btnDoneCouncil").textContent = t("okBtn");
     $("councilBody").innerHTML = `
       <div class="j-note" data-tone="signal">
@@ -159,7 +161,7 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
     openDialog(replaceExample, trigger);
   }
 
-  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), replaceExample].forEach((dlg) => {
+  [$("inspectorDialog"), $("repairDialog"), $("councilDialog"), $("olderResearchDialog"), $("casesDialog"), replaceExample].forEach((dlg) => {
     if (dlg) dlg.addEventListener("close", cleanupDialogClose);
   });
   replaceExample.addEventListener("close", () => {
@@ -183,5 +185,5 @@ export function createDialogsController(state, { $, t, tt, loc, render, showToas
   const doneCouncil = $("btnDoneCouncil");
   if (doneCouncil) doneCouncil.onclick = () => $("councilDialog").close();
 
-  return { openInspector, openRepair, openCouncil, openReplaceExample };
+  return { openDialog, openInspector, openRepair, openCouncil, openReplaceExample };
 }

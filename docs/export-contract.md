@@ -1,15 +1,15 @@
 # Export Contract
 
-## v0.1.0 workbench
+## Workbench exports
 
 - **Canonical JSON** preserves the original imported payload when the Strategic or Biopolitics canonical schema validates it.
 - **Workbench JSON** uses the `jarbou3i-workbench-analysis` artifact at version 1 for the compact v11 shape. The Ask import field accepts both JSON forms, and evidence starts unverified when imported as analysis JSON.
-- **Workspace bundle** uses `jarbou3i-workspace-bundle@1` for portable backups of the analysis, evidence details, notes, and workspace history. Paste the downloaded bundle into the Ask import field to restore it. Evidence verification and sign-off reset on import.
+- **Workspace bundle** uses `jarbou3i-workspace-bundle@1` for portable backups of the analysis, evidence details, notes, and workspace history. Import the file from **Cases**, or paste its JSON into **Ask**. Evidence verification and sign-off reset when a case is new to the destination browser.
 - **HTML reports** embed the same analysis JSON under `#canonical-analysis` and use the analysis language and direction. Evidence links accept HTTP and HTTPS. Verified reports require at least one source with a human-verified link, settled evidence and notes, resolvable claim references, and a human sign-off.
 
 ## Legacy report renderers
 
-Every HTML report carries app and lens metadata, and every analysis can also be downloaded as lossless JSON. `app-version` is the product version from `package.json` (for example `0.1.0`). The imported analysis language—not the current interface language—sets the report root language and direction.
+Every HTML report carries app and lens metadata, and every analysis can also be downloaded as lossless JSON. `app-version` is the product version from `package.json`. The imported analysis language sets the report root language and direction.
 
 ```html
 <meta name="app-version" content="{product version}">
