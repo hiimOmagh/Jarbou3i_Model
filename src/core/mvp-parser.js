@@ -198,14 +198,44 @@ export function extractJsonTolerant(raw) {
   }
 }
 
-function asRecords(arr, prefix) {
-  return array(arr).filter(isRecord).map((r, idx) => ({
-    id: scalar(r.id) || `${prefix}${idx + 1}`,
-    title: localized(r.title || r.claim || r.name || r.label) || "Untitled claim",
-    detail: localized(r.detail || r.description || r.summary || r.mechanism || r.argument),
-    refs: evidenceRefs(r),
-    meta: localized(r.meta) || (scalar(r.confidence) ? `Confidence: ${r.confidence}` : ""),
-  }));
+// Every ID the file supplies, so generated IDs can avoid them before any are built.
+function suppliedIds(value) {
+  const ids = new Set();
+  const pending = [value];
+  const visited = new WeakSet();
+  while (pending.length) {
+    const item = pending.pop();
+    if (!item || typeof item !== "object" || visited.has(item)) continue;
+    visited.add(item);
+    if (Array.isArray(item)) {
+      pending.push(...item);
+    } else {
+      const id = scalar(item.id).trim();
+      if (id) ids.add(id);
+      pending.push(...Object.values(item));
+    }
+  }
+  return ids;
+}
+
+function asRecords(arr, prefix, usedIds) {
+  return array(arr).filter(isRecord).map((r, idx) => {
+    let id = scalar(r.id);
+    if (id) {
+      usedIds.add(id.trim());
+    } else {
+      let number = idx + 1;
+      do { id = `${prefix}${number++}`; } while (usedIds.has(id));
+      usedIds.add(id);
+    }
+    return {
+      id,
+      title: localized(r.title || r.claim || r.name || r.label) || "Untitled claim",
+      detail: localized(r.detail || r.description || r.summary || r.mechanism || r.argument),
+      refs: evidenceRefs(r),
+      meta: localized(r.meta) || (scalar(r.confidence) ? `Confidence: ${r.confidence}` : ""),
+    };
+  });
 }
 
 function evidenceRefs(record) {
@@ -267,12 +297,12 @@ function recordsOutsideLayers(obj, ids) {
   return [...found.values()];
 }
 
-function canonicalLayersFor(obj, lens) {
+function canonicalLayersFor(obj, lens, usedIds) {
   if (lens === "strategic" && !Array.isArray(obj.layers)) {
     const keys = ["interests", "actors", "tools", "narrative", "results", "feedback"];
     const hasAny = keys.some((k) => Array.isArray(obj[k]));
     if (hasAny) {
-      return keys.map((k) => ({ id: k, records: asRecords(obj[k], k[0].toUpperCase()) }));
+      return keys.map((k) => ({ id: k, records: asRecords(obj[k], k[0].toUpperCase(), usedIds) }));
     }
   }
   if (lens === "biopolitical" && !Array.isArray(obj.layers)) {
@@ -289,7 +319,7 @@ function canonicalLayersFor(obj, lens) {
         ["evidence", obj.explanations || []],
         ["agency", [...array(obj.resistance_agency?.items), ...array(obj.alternatives?.items)]],
       ];
-      return mapping.map(([id, list]) => ({ id, records: asRecords(list, id[0].toUpperCase()) }));
+      return mapping.map(([id, list]) => ({ id, records: asRecords(list, id[0].toUpperCase(), usedIds) }));
     }
   }
   return Array.isArray(obj.layers) ? obj.layers : [];
@@ -313,26 +343,28 @@ export function normalizeAnalysis(raw, {
   const lens = knownLens(obj.analysis_lens) || knownLens(obj.lens) ||
     (detectedBio ? "biopolitical" : knownLens(defaultLens) || "strategic");
   const metaLayers = LAYER_META[lens] || LAYER_META.strategic;
-  const rawLayers = canonicalLayersFor(obj, lens);
+  const usedIds = suppliedIds(obj);
+  const rawLayers = canonicalLayersFor(obj, lens, usedIds);
 
   const layers = metaLayers.map((ml, idx) => {
     const positional = rawLayers[idx];
     const found = rawLayers.find((x) => x?.id === ml.id) || (!positional?.id ? positional : null);
-    const recs = asRecords(found?.records ?? (found?.title ? [found] : []), ml.id[0].toUpperCase());
+    const recs = asRecords(found?.records ?? (found?.title ? [found] : []), ml.id[0].toUpperCase(), usedIds);
     return { id: ml.id, num: ml.num, color: ml.color, name: ml.name, records: recs };
   });
 
   const sources = evidenceRecords(obj);
   const evidenceIds = new Set();
-  const reservedIds = new Set(sources.map((e) => scalar(e.id).trim()).filter(Boolean));
   let nextEvidenceId = 1;
   const evidence = sources.flatMap((e, i) => {
     let id = scalar(e.id).trim();
     if (!id) {
-      do { id = `E${nextEvidenceId++}`; } while (reservedIds.has(id));
+      do { id = `E${nextEvidenceId++}`; } while (usedIds.has(id));
+      usedIds.add(id);
     }
     if (evidenceIds.has(id)) return [];
     evidenceIds.add(id);
+    usedIds.add(id);
     return [{
       id,
       title: localized(e.title || e.source_title) || `Source ${i + 1}`,

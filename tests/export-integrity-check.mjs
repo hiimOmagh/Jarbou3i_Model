@@ -170,7 +170,7 @@ await check("workbench format: an ID used twice blocks even when no link uses it
   blocked(change(unlinked, (a) => { a.layers[1].records[0].id = "I1"; }));
   blocked(change(unlinked, (a) => { a.layers[1].records[0].id = " I1 "; }));
   blocked(change(unlinked, (a) => { a.layers[1].records[0].id = "E1"; }));
-  // Records without an ID are valid, even where the app gives two of them the same one.
+  // Records without an ID are valid; generated IDs keep them distinct.
   assert.equal(mode(load({
     analysis_lens: "biopolitical", subject: { title: "Port" }, sources: workbench.sources,
     layers: ["framing", "functions"].map((id) => ({ id, records: [{ title: id, refs: ["E1"] }] })),
@@ -181,6 +181,38 @@ await check("exported drafts of the samples gain no duplicate ID when imported a
     const incomplete = load(change(raw, (a) => { delete a.subject; }));
     assert.deepEqual(computeGate(load(buildCanonicalJsonPayload({ analysis: incomplete }).analysis)).broken, []);
   }
+});
+await check("generated IDs are unique across records and sources and survive export and re-import", () => {
+  const raw = {
+    analysis_lens: "biopolitical",
+    language: "en",
+    subject: { title: "Unlabelled records" },
+    layers: [
+      { id: "framing", records: [
+        { id: "F2", title: "Supplied ID", refs: ["E1"] },
+        { title: "Framing without an ID", refs: ["E1"] },
+      ] },
+      { id: "functions", records: [{ title: "Functions without an ID", refs: ["E1"] }] },
+      { id: "mechanisms", records: [{ title: "Mechanisms without an ID", refs: ["E1"] }] },
+      { id: "meaning", records: [{ title: "Meaning without an ID", refs: ["E1"] }] },
+      { id: "evidence", records: [{ title: "Evidence layer without an ID", refs: ["E1"] }] },
+    ],
+    sources: structuredClone(workbench.sources),
+  };
+  const first = load(raw);
+  assert.equal(first.layers[0].records[0].id, "F2", "a supplied record ID changed");
+  assert.equal(first.evidence[0].id, "E1", "a supplied source ID changed");
+  const recordIds = first.layers.flatMap((layer) => layer.records.map((record) => record.id));
+  const sourceIds = first.evidence.map((item) => item.id);
+  assert.equal(new Set([...recordIds, ...sourceIds]).size, recordIds.length + sourceIds.length,
+    "generated IDs collide across records and sources");
+  const exported = buildCanonicalJsonPayload({ analysis: first });
+  const second = load(exported.analysis);
+  assert.deepEqual(second.layers.map((layer) => layer.records.map((record) => record.id)),
+    first.layers.map((layer) => layer.records.map((record) => record.id)));
+  assert.deepEqual(second.evidence.map((item) => item.id), sourceIds);
+  assert.equal(mode(first), "eligible");
+  assert.deepEqual(computeGate(second), computeGate(first), "export and re-import changed the Verified export result");
 });
 await check("built-in examples contain no broken reference", () => {
   for (const lens of ["strategic", "biopolitical"]) {
