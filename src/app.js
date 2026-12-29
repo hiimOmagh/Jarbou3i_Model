@@ -1,4 +1,4 @@
-/* Jarbou3i Model v0.1.0 — modular application composition root. */
+/* Jarbou3i Model application composition root. */
 
 import ar from "./locales/ar.js";
 import en from "./locales/en.js";
@@ -24,7 +24,7 @@ const TAB_LENS_HANDOFF_KEY = "jarbou3i-tab-lens-handoff";
 const WORKSPACE_RESTORE_TIMEOUT_MS = 5000;
 const $ = (id) => document.getElementById(id);
 
-const metaVersion = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "0.1.0";
+const metaVersion = document.querySelector('meta[name="app-version"]').content;
 
 const makeLensServices = (lensId) => ({
   buildPrompt: (options = {}) => buildGeneratedPrompt({
@@ -186,7 +186,7 @@ function syncChrome() {
   $("btnThemeDark").setAttribute("aria-checked", String(state.theme === "dark"));
   $("btnThemeDark").tabIndex = state.theme === "dark" ? 0 : -1;
   $("btnMenuExample").textContent = t("exploreExampleBtn");
-  $("btnMenuCouncil").textContent = t("councilBtn");
+  $("btnMenuCouncil").textContent = tt("councilBtn", { version: metaVersion });
   olderResearch.renderChrome();
   savedCases.renderChrome();
   $("tMenuVersion").textContent = `v${metaVersion}`;
@@ -619,7 +619,7 @@ function render() {
   PLATFORM.renderer.renderAll();
 }
 
-dialogs = createDialogsController(state, { $, t, tt, loc, render, showToast, copyText, saveReview, showExample });
+dialogs = createDialogsController(state, { $, t, tt, loc, appVersion: metaVersion, render, showToast, copyText, saveReview, showExample });
 const olderResearch = createOlderResearch({
   $, t, tt, showToast, workspaces, settings: PLATFORM.settings, loadValidator, openDialog: dialogs.openDialog,
 });

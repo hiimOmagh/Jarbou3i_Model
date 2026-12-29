@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createWorkspace, createWorkspaceBundle } from "../src/core/workspace-contract.js";
+import { PRODUCT_VERSION } from "./helpers/product-version.mjs";
 
 async function importSourcedAndOpenExport(page, lang = "en") {
   await page.goto("./");
@@ -43,7 +44,7 @@ for (const lang of ["en", "ar", "fr"]) {
     const draftHtml = await fs.readFile(draftPath, "utf8");
     expect(draftHtml).toContain(`lang="${lang}"`);
     expect(draftHtml).toContain('data-publication-gate="needs_check"');
-    expect(draftHtml).toContain('meta name="app-version" content="0.1.0"');
+    expect(draftHtml).toContain(`meta name="app-version" content="${PRODUCT_VERSION}"`);
 
     // Settle evidence -> approve human sign-off -> verified HTML + JSON exports.
     await page.locator("#phaseNav [data-phase='2']").click();
@@ -70,7 +71,7 @@ for (const lang of ["en", "ar", "fr"]) {
 
     await page.goto(pathToFileURL(verifiedPath).href);
     const payload = JSON.parse(await page.locator("#canonical-analysis").textContent());
-    expect(payload.app_version).toBe("0.1.0");
+    expect(payload.app_version).toBe(PRODUCT_VERSION);
     expect(payload.artifact).toBe("jarbou3i-workbench-analysis");
     expect(payload.analysis.subject.title).toBe("Sample Maritime Export");
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === "ar" ? "rtl" : "ltr");

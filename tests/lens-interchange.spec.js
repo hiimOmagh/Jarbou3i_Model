@@ -1,9 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs/promises";
-import { BIOPOLITICAL_FINDING, CONTEXT, STRATEGIC_FINDING, TOPIC, lensFixture } from "./helpers/lens-interchange.js";
-
-const phase = (page, step) => page.locator(`#phaseNav [data-phase="${step}"]`);
-const radio = (page, lens) => page.locator(`#lensSeg [data-lens-option="${lens}"]`);
+import { BIOPOLITICAL_FINDING, CONTEXT, STRATEGIC_FINDING, TOPIC, importAnswer, lensFixture, phase, radio } from "./helpers/lens-interchange.js";
 
 async function changeStoredCase(page, action, lens) {
   await page.evaluate(async ({ action, lens }) => {
@@ -24,12 +21,6 @@ async function changeStoredCase(page, action, lens) {
       repository.close();
     }
   }, { action, lens });
-}
-
-async function importAnswer(page, answer) {
-  await page.locator("#inpAnswer").fill(JSON.stringify(answer));
-  await page.locator("#btnRunImport").click();
-  await expect(phase(page, 2)).toHaveAttribute("aria-current", "step");
 }
 
 async function verifySource(page) {
@@ -167,6 +158,8 @@ test("switching protects an Ask draft, and a deleted partner can be restored fro
 test("abandoning a handoff or importing an unrelated answer leaves cases unpaired", async ({ page }) => {
   await page.locator("#btnRunOtherLens").click();
   await page.locator("#btnCancelLensHandoff").click();
+  // Cancelling is async; wait for it to finish before reloading.
+  await expect(page.locator("#btnRunOtherLens")).toBeVisible();
   await page.reload();
   await expect(page.locator("#btnRunOtherLens")).toBeVisible();
 

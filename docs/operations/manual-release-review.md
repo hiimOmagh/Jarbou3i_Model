@@ -8,13 +8,10 @@ public release. It complements, and never replaces, the automated gates in
 
 ## What automation already covers
 
-- **Release matrix** (`tests/release-audit-matrix.spec.js`): every interface
-  language (Arabic, English, French) and theme (light, dark) on every browser
-  project, with standard and reduced motion. Each case checks Axe
-  serious/critical findings, labels, selection semantics, duplicate IDs, page
-  overflow, rejection of an unsupported future schema, valid sample recovery,
-  relationship presentation, and a theme-neutral print palette. A separate case
-  checks keyboard focus on every engine and forced-colors visibility in Chromium.
+- **Release matrix** (`tests/release-matrix.spec.js`) exercises the saved-cases
+  library and lens interchange in Arabic, English, and French, in light and dark
+  themes at 1280 px and 375 px in Chromium. It checks for zero Axe WCAG A/AA
+  violations, horizontal overflow, and requests outside the app origin.
 - **Reflow** (`tests/reflow-audit.spec.js`): 640 px and 320 px viewports as
   200% and 400% zoom equivalents across languages and themes.
 - **Visual evidence** (`npm run test:browser:visual-audit`): deterministic
