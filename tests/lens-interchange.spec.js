@@ -158,6 +158,8 @@ test("switching protects an Ask draft, and a deleted partner can be restored fro
 test("abandoning a handoff or importing an unrelated answer leaves cases unpaired", async ({ page }) => {
   await page.locator("#btnRunOtherLens").click();
   await page.locator("#btnCancelLensHandoff").click();
+  // Cancelling is async; wait for it to finish before reloading.
+  await expect(page.locator("#btnRunOtherLens")).toBeVisible();
   await page.reload();
   await expect(page.locator("#btnRunOtherLens")).toBeVisible();
 

@@ -112,6 +112,9 @@ export function buildCanonicalJsonPayload({
   appVersion,
   exportedAt = new Date().toISOString(),
 }) {
+  if (typeof appVersion !== "string" || !appVersion.trim()) {
+    throw new Error("appVersion is required for analysis export.");
+  }
   const canonical = canonicalAnalysis(analysis);
   if (canonical) return structuredClone(canonical);
   const { analysis_contract, schema_version, ...workbenchAnalysis } = analysis;
