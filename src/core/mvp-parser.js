@@ -7,9 +7,11 @@ export const WORKBENCH_ANALYSIS_ARTIFACT = "jarbou3i-workbench-analysis";
 // What was imported, kept beside the simplified view so its references can be checked later.
 const importedSources = new WeakMap();
 const canonicalAnalyses = new WeakSet();
+const skippedImportSources = new WeakMap();
 export const importedSource = (analysis) => importedSources.get(analysis);
 export const canonicalAnalysis = (analysis) =>
   canonicalAnalyses.has(analysis) ? importedSources.get(analysis) : undefined;
+export const skippedImportContent = (analysis) => skippedImportSources.get(analysis) || [];
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const array = (value) => Array.isArray(value) ? value : [];
@@ -314,12 +316,32 @@ export function normalizeAnalysis(raw, {
     (detectedBio ? "biopolitical" : knownLens(defaultLens) || "strategic");
   const metaLayers = LAYER_META[lens] || LAYER_META.strategic;
   const rawLayers = canonicalLayersFor(obj, lens);
+  const rawLayerIds = rawLayers.map((layer) => scalar(layer?.id).trim());
 
+  const selectedLayerIndexes = new Set();
+  const selectedLayerIds = new Set();
   const layers = metaLayers.map((ml, idx) => {
     const positional = rawLayers[idx];
-    const found = rawLayers.find((x) => x?.id === ml.id) || (!positional?.id ? positional : null);
+    const foundIndex = rawLayerIds.indexOf(ml.id);
+    if (foundIndex >= 0) selectedLayerIds.add(ml.id);
+    const fallbackIndex = foundIndex < 0 && !positional?.id && isRecord(positional) ? idx : -1;
+    const selectedIndex = foundIndex >= 0 ? foundIndex : fallbackIndex;
+    if (selectedIndex >= 0) selectedLayerIndexes.add(selectedIndex);
+    const found = selectedIndex >= 0 ? rawLayers[selectedIndex] : null;
     const recs = asRecords(found?.records ?? (found?.title ? [found] : []), ml.id[0].toUpperCase());
     return { id: ml.id, num: ml.num, color: ml.color, name: ml.name, records: recs };
+  });
+
+  const skipped = [];
+  rawLayers.forEach((layer, index) => {
+    if (selectedLayerIndexes.has(index)) return;
+    const id = rawLayerIds[index];
+    skipped.push({
+      kind: "layer",
+      index,
+      id,
+      reason: !isRecord(layer) ? "malformed" : selectedLayerIds.has(id) ? "duplicate" : "unknown",
+    });
   });
 
   const sources = evidenceRecords(obj);
@@ -347,8 +369,19 @@ export function normalizeAnalysis(raw, {
     }];
   });
 
+  const connectionField = Array.isArray(obj.connections) ? "connections" : "links";
   const connections = connectionRecords(obj)
-    .filter((c) => c && c.from && c.to)
+    .filter((entry, index) => {
+      if (entry && (entry.from || entry.from === 0) && (entry.to || entry.to === 0)) return true;
+      skipped.push({
+        kind: "connection",
+        field: connectionField,
+        index,
+        from: isRecord(entry) ? scalar(entry.from).trim() : "",
+        to: isRecord(entry) ? scalar(entry.to).trim() : "",
+      });
+      return false;
+    })
     .map((c) => ({
       from: String(c.from),
       to: String(c.to),
@@ -399,6 +432,7 @@ export function normalizeAnalysis(raw, {
   };
   const validators = lens === "strategic" ? strategicSchemaValidators : biopoliticsSchemaValidators;
   importedSources.set(analysis, structuredClone(obj));
+  if (skipped.length) skippedImportSources.set(analysis, skipped);
   if (validators.canonical(obj)) canonicalAnalyses.add(analysis);
   return analysis;
 }
