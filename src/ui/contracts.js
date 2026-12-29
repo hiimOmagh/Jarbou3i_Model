@@ -166,6 +166,7 @@ const FREE_CLASSES = [
   "j-choice-grid", "j-choice-card", "j-choice-desc", "j-more-opts", "j-sources-box", "j-sources-head", "j-source-row", "j-source-fields", "j-source-excerpt",
   "j-skeleton", "j-skeleton-heading", "j-skeleton-line", "j-skeleton-panel",
   "j-btn-row", "j-chip-row", "j-banner-msg", "j-example-banner", "j-glance-head", "j-glance-title-wrap", "j-glance-title", "j-glance-grid", "j-glance-cell",
+  "j-lens-interchange", "j-lens-seg", "j-partner-fold", "j-partner-body",
   "j-map-wrap", "j-map-head", "j-map-line", "j-map-station", "j-map-track-row", "j-map-dot", "j-map-stretch", "j-map-name", "j-map-count", "j-map-check",
   "j-tabs", "j-tab", "j-case-toolbar", "j-search-field", "j-layer-section", "j-layer-title", "j-layer-track", "j-layer-badge", "j-record", "j-record-top", "j-record-title", "j-record-detail", "j-record-actions", "j-ref-chip",
   "j-graph-wrap", "j-graph-toolbar", "j-graph-svg", "j-graph-node", "j-conn-mobile-rail", "j-conn-grid", "j-conn-card", "j-conn-endpoints",

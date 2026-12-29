@@ -1,4 +1,5 @@
 import { escapeHtml, safeFilenameStem } from "../core/mvp-export.js";
+import { findLensPartner } from "../core/mvp-workspace.js";
 import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { downloadFile } from "./phase-export.js";
 
@@ -12,7 +13,7 @@ const gates = [
 const gateTones = { approved: "ok", eligible: "ok", needs_check: "warn", conceptual: "signal" };
 const maxBundleBytes = 64 * 1024 * 1024;
 
-export function createSavedCases({ $, t, tt, loc, workspaces, openDialog, activeId, activateCase, hasUnsavedCaseWork, removeCaseSelection }) {
+export function createSavedCases({ $, t, tt, loc, workspaces, openDialog, activeId, activateCase, hasUnsavedCaseWork, removeCaseSelection, onRefresh }) {
   const dialog = $("casesDialog");
   const list = $("casesList");
   const search = $("inpCasesSearch");
@@ -125,6 +126,7 @@ export function createSavedCases({ $, t, tt, loc, workspaces, openDialog, active
       loaded = true;
       renderChrome();
       if (dialog.open) renderRows();
+      onRefresh();
     } catch {
       if (currentRefresh === refreshId && dialog.open) feedback("error", "casesLoadError");
     } finally {
@@ -278,5 +280,5 @@ export function createSavedCases({ $, t, tt, loc, workspaces, openDialog, active
   $("btnCloseCases").onclick = $("btnDoneCases").onclick = () => dialog.close();
   importButton.onclick = () => { if (!busy) fileInput.click(); };
 
-  return { count, label, open, refresh, renderChrome };
+  return { count, label, open, refresh, renderChrome, partner: (entry) => findLensPartner(entries, entry) };
 }

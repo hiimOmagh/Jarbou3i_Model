@@ -14,6 +14,12 @@ const sourceModes = ["none", "provided", "web"];
 export const isWorkspaceBundle = (value) => value.artifact === WORKSPACE_BUNDLE_FORMAT;
 export const WORKSPACE_COLLECTION_FORMAT = "jarbou3i-workspace-collection";
 
+export function findLensPartner(entries, { id, pairId, lens }) {
+  if (!pairId) return null;
+  const opposite = lens === "strategic" ? "biopolitical" : "strategic";
+  return entries.find((entry) => entry.id !== id && entry.pairId === pairId && entry.lens === opposite) ?? null;
+}
+
 function legacyVerification(workspace, payload) {
   const history = new Map(workspace.revisions.map((revision) => [revision.revision_id, revision.canonical_payload]));
   const byId = (analysis) => {
@@ -164,6 +170,11 @@ export function createWorkbenchWorkspaces({
             lens: analysis.analysis_lens,
             updatedAt: workspace.metadata.updated_at,
             gate: computeGate(analysis, approved && analysis),
+            additions: [
+              analysis.subject.thesis,
+              analysis.subject.whatChangesIt,
+              ...analysis.layers.flatMap(({ records }) => records.map(({ detail }) => detail).filter(Boolean).slice(0, 3)),
+            ],
           };
         } catch {
           return false;
@@ -215,12 +226,24 @@ export function createWorkbenchWorkspaces({
       const recent = last ? await repository.get(last.workspace_id) : null;
       return recent ? openWorkspace(recent) : null;
     },
-    async create(raw, analysis, sourceAccess, suppliedSources, { pairId } = {}) {
+    async create(raw, analysis, sourceAccess, suppliedSources, { pairId, pairedFrom } = {}) {
       const { analysis_id, analysis_lens, language } = analysis;
       const payload = canonicalAnalysis(analysis) || {
         ...raw, analysis_id, analysis_lens, language,
         analysis_contract: WORKBENCH_ANALYSIS_ARTIFACT, schema_version: "1",
       };
+      let origin;
+      if (pairedFrom) {
+        origin = await repository.get(pairedFrom);
+        const lens = origin?.analysis_identity.lens_id;
+        const existing = origin?.metadata.pairId && (await repository.list()).some((entry) =>
+          entry.workspace_id !== pairedFrom && entry.metadata?.pairId === origin.metadata.pairId &&
+          entry.analysis_identity.lens_id === analysis_lens);
+        if (!origin || origin.metadata.archived_at || lens === analysis_lens ||
+            existing) {
+          throw new WorkspaceStorageError("PAIR_UNAVAILABLE", "The source case is unavailable for pairing.");
+        }
+      }
       const workspace = await createWorkspace({
         analysis: payload,
         pairId,
@@ -237,7 +260,21 @@ export function createWorkbenchWorkspaces({
           sources: sourceAccess === "provided" ? suppliedSources.map(({ title }) => title.trim()).filter(Boolean) : [],
         },
       });
-      return session(await repository.create(workspace), analysis, false, sourceAccess);
+      let replacement;
+      if (origin) {
+        // A new pairing gets its own ID so importing an older, deleted partner can't displace it.
+        const newPairId = `pair_${workspace.workspace_id}`;
+        workspace.metadata.pairId = newPairId;
+        replacement = {
+          expectedRevision: origin.repository_revision,
+          workspace: {
+            ...origin,
+            repository_revision: origin.repository_revision + 1,
+            metadata: { ...origin.metadata, pairId: newPairId, updated_at: workspace.metadata.updated_at },
+          },
+        };
+      }
+      return session(await repository.create(workspace, { replacement }), analysis, false, sourceAccess);
     },
     async importBundle(bundle, { requireNew = false } = {}) {
       const workspace = await parseWorkspaceBundle(bundle);
