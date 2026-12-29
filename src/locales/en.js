@@ -106,7 +106,7 @@ export default {
   missingSourceFix: "Add the source to the JSON, then import it again. Removing the reference leaves the claim without a source.",
   unsourcedClaimsNotice: "These claims have no source, so this analysis can only be exported as a draft. Add a source for each one, then import the analysis again.",
   unsourcedChoiceNote: "“Keep as unsourced claim” keeps the claim in the draft. It does not unlock the Verified Report.",
-  skippedImportNotice: "Some content in this file was skipped because the app could not use it. Correct the JSON, then import the file again; skipped items are not included in the report or the JSON export.",
+  skippedImportNotice: "Some content in this file was skipped because the app could not use it. Correct the JSON, then import the file again. The report omits skipped items, and the JSON export may omit them as well.",
   skippedUnknownLayer: "unknown layer (not recognized)",
   skippedDuplicateLayer: "duplicate layer (only the first is used)",
   skippedMalformedLayer: "malformed layer entry",

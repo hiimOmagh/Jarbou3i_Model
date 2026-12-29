@@ -106,7 +106,7 @@ export default {
   missingSourceFix: "Ajoutez la source au JSON, puis réimportez-le. Supprimer le renvoi laisse l’affirmation sans source.",
   unsourcedClaimsNotice: "Ces affirmations n’ont pas de source. Cette analyse peut seulement être exportée en brouillon. Ajoutez une source pour chacune, puis réimportez l’analyse.",
   unsourcedChoiceNote: "« Garder sans source » conserve l’affirmation dans le brouillon. Ce choix ne débloque pas le rapport vérifié.",
-  skippedImportNotice: "Certains contenus de ce fichier ont été ignorés car l’application n’a pas pu les utiliser. Corrigez le JSON, puis réimportez le fichier ; les éléments ignorés n’apparaissent pas dans le rapport ni dans l’export JSON.",
+  skippedImportNotice: "Certains contenus de ce fichier ont été ignorés car l’application n’a pas pu les utiliser. Corrigez le JSON, puis réimportez le fichier. Le rapport omet les éléments ignorés, et l’export JSON peut aussi les omettre.",
   skippedUnknownLayer: "couche inconnue (non reconnue)",
   skippedDuplicateLayer: "couche en double (seule la première est utilisée)",
   skippedMalformedLayer: "entrée de couche invalide",

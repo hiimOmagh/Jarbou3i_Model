@@ -46,6 +46,15 @@ import ar from "../src/locales/ar.js";
   assert.ok(validate(exported), JSON.stringify(validate.errors));
   assert.deepEqual(exported, stratFixture);
 
+  const canonicalWithSkippedLink = structuredClone(stratFixture);
+  canonicalWithSkippedLink.links[0].from = "";
+  const analysisWithSkippedLink = normalizeAnalysis(canonicalWithSkippedLink, { sourceAccess: "web" });
+  assert.deepEqual(skippedImportContent(analysisWithSkippedLink), [
+    { kind: "connection", field: "links", index: 0, from: "", to: canonicalWithSkippedLink.links[0].to },
+  ]);
+  const exportWithSkippedLink = buildCanonicalJsonPayload({ analysis: analysisWithSkippedLink });
+  assert.deepEqual(exportWithSkippedLink.links?.[0], canonicalWithSkippedLink.links[0]);
+
   const bioFixture = JSON.parse(fs.readFileSync(new URL("../fixtures/sample-analysis-bio-en.json", import.meta.url), "utf8"));
   const normBio = normalizeAnalysis(bioFixture, { defaultLens: "strategic", defaultLang: "en", sourceAccess: "web" });
   assert.equal(normBio.analysis_lens, "biopolitical");
