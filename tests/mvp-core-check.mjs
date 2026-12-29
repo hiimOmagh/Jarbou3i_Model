@@ -9,6 +9,7 @@ import { createWorkbenchWorkspaces } from "../src/core/mvp-workspace.js";
 import { createWorkspace, createWorkspaceBundle, WORKSPACE_FORMAT } from "../src/core/workspace-contract.js";
 import { createMemoryWorkspaceBackend, createWorkspaceRepository } from "../src/core/workspace-storage.js";
 import ar from "../src/locales/ar.js";
+import { PRODUCT_VERSION } from "./helpers/product-version.mjs";
 
 // 1. Tolerant JSON extraction (fenced, prose-wrapped, comments, trailing commas, truncated).
 {
@@ -42,7 +43,7 @@ import ar from "../src/locales/ar.js";
   assert.ok(normStrat.evidence.every((e) => e.status === "unverified"), "AI evidence must start unverified");
   const strategicSchema = JSON.parse(fs.readFileSync(new URL("../schema/strategic-analysis.schema.json", import.meta.url), "utf8"));
   const validate = new Ajv2020({ allErrors: true }).compile(strategicSchema);
-  const exported = buildCanonicalJsonPayload({ analysis: normStrat });
+  const exported = buildCanonicalJsonPayload({ analysis: normStrat, appVersion: PRODUCT_VERSION });
   assert.ok(validate(exported), JSON.stringify(validate.errors));
   assert.deepEqual(exported, stratFixture);
 
@@ -131,7 +132,7 @@ import ar from "../src/locales/ar.js";
   assert.ok(buildRepairPrompt({ subject: { title: "Test" }, layers: [], evidence: [{ id: "E1", title: "S1", status: "unverified" }] }).includes("E1"));
 }
 
-// 5. HTML & JSON export safety (XSS escaping + canonical script safety + version 0.1.0).
+// 5. HTML and JSON export safety, including product version metadata.
 {
   const malicious = {
     analysis_id: "xss-1",
@@ -149,13 +150,13 @@ import ar from "../src/locales/ar.js";
   const gate = computeGate(malicious, malicious);
   const t = (k) => ar[k] || k;
   const loc = (v) => (v && typeof v === "object" ? v.ar || v.en || "" : v || "");
-  assert.throws(() => buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc }));
+  assert.throws(() => buildExportReportHtml({ analysis: malicious, gate, verified: true, t, loc, appVersion: PRODUCT_VERSION }));
   // The same text in a valid analysis must be safe in the Verified report too.
   const valid = { ...malicious, evidence: [malicious.evidence[0]], layers: [{ ...malicious.layers[0], records: [{ ...malicious.layers[0].records[0], refs: ["E1"] }] }] };
-  const verifiedHtml = buildExportReportHtml({ analysis: valid, gate: computeGate(valid, valid), verified: true, t, loc, appVersion: "0.1.0" });
+  const verifiedHtml = buildExportReportHtml({ analysis: valid, gate: computeGate(valid, valid), verified: true, t, loc, appVersion: PRODUCT_VERSION });
   assert.ok(!verifiedHtml.includes("<script>alert(1)</script>"));
   assert.ok(!verifiedHtml.includes("</script><script>x()"));
-  const html = buildExportReportHtml({ analysis: malicious, gate, verified: false, t, loc, appVersion: "0.1.0" });
+  const html = buildExportReportHtml({ analysis: malicious, gate, verified: false, t, loc, appVersion: PRODUCT_VERSION });
   assert.ok(!html.includes("<script>alert(1)</script>"), "HTML title injected raw script tag");
   assert.ok(!html.includes("</script><script>x()"), "embedded script close tag escaped improperly");
   assert.ok(html.includes("\\u003c/script\\u003e"), "safeJsonForScript did not escape embedded script closing tag");
@@ -163,9 +164,9 @@ import ar from "../src/locales/ar.js";
   assert.ok(!html.includes('href="javascript:'));
   assert.equal(escapeHtml("<&\"'>"), "&lt;&amp;&quot;&#39;&gt;");
   assert.equal(safeJsonForScript("</script>"), '"\\u003c/script\\u003e"');
-  const jsonPayload = buildCanonicalJsonPayload({ analysis: malicious, appVersion: "0.1.0", exportedAt: "2026-12-06T00:00:00Z" });
+  const jsonPayload = buildCanonicalJsonPayload({ analysis: malicious, appVersion: PRODUCT_VERSION, exportedAt: "2026-12-06T00:00:00Z" });
   assert.equal(jsonPayload.artifact, "jarbou3i-workbench-analysis");
-  assert.equal(jsonPayload.app_version, "0.1.0");
+  assert.equal(jsonPayload.app_version, PRODUCT_VERSION);
   assert.equal(jsonPayload.exported_at, "2026-12-06T00:00:00Z");
 }
 

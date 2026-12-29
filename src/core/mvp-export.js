@@ -36,7 +36,7 @@ export function buildExportReportHtml({
   verified = false,
   t,
   loc,
-  appVersion = "0.1.0",
+  appVersion,
 }) {
   if (verified && (gate.mode !== "approved" || computeGate(analysis, analysis).mode !== "approved")) {
     throw new Error("A Verified report needs a complete review and human approval.");
@@ -109,7 +109,7 @@ export function buildExportReportHtml({
 
 export function buildCanonicalJsonPayload({
   analysis,
-  appVersion = "0.1.0",
+  appVersion,
   exportedAt = new Date().toISOString(),
 }) {
   const canonical = canonicalAnalysis(analysis);

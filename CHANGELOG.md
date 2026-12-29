@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 - Open, search, filter, and delete saved cases in the library. Export or import a single case bundle and review imported sources on this device.
 - Run the other lens on a saved case in one click, switch between the two paired cases with a Strategic / Biopolitics control (each keeps its own review status), and see a short preview of what the other lens adds.
@@ -14,7 +16,7 @@
 - Recorded validated decisions in `docs/DECISIONS.md` and `docs/decisions/0012-mvp-v010-modernisation.md`.
 
 ### Changed
-- Reset declared product SemVer to `0.1.0` across `package.json`, `package-lock.json`, `index.html`, `README.md`, `docs/VERSIONING.md`, `docs/capability-authority-map.md`, and `docs/product-ui-execution-plan.md`, while preserving frozen internal contracts (`strategic-analysis-v1` `1.1.0`, `biopolitical-training-map-v2` `2.1.0`, workspace `format_version: 3`, `jarbou3i-workspace-bundle@1`).
+- Adopted the new `0.y.z` product version line after the experimental alpha releases. The compatibility identities remain Strategic schema `1.1.0`, Biopolitics schema `2.1.0`, workspace format `3`, and `jarbou3i-workspace-bundle@1`.
 - Adopted conventional human-facing model naming (**Strategic** & **Biopolitics**) across AR/EN/FR.
 - Decomposed the 10.9k-line `src/app.js` monolith into focused ES modules (`src/features/*`, `src/core/*`).
 

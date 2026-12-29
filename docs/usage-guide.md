@@ -4,9 +4,19 @@
 
 Use Strategic for interests, actors, instruments, narratives, results, feedback, contradictions, and scenarios.
 
-Use Biopolitical v2 when the question concerns how human capacities, bodies, populations, relations, environments, or systems of meaning become governed, measured, optimized, protected, commercialized, disciplined, excluded, or resisted.
+Use Biopolitics when the question concerns how human capacities, bodies, populations, relations, environments, or systems of meaning become governed, measured, optimized, protected, commercialized, disciplined, excluded, or resisted.
 
-Switching lenses hides an imported analysis from the other contract, so its fields cannot be reviewed or exported under the wrong method. The result is kept for the session: switch back to the original lens to see it again.
+## Explore a saved case through both lenses
+
+1. In **Explore**, select **Run other lens**. The app opens **Ask** with the other lens selected and copies the topic and context.
+2. Run the new prompt in your AI assistant and import the reply. Keep the topic title from the prompt so the app can pair the cases.
+3. Use the **Strategic** and **Biopolitics** controls to switch between the two saved cases. Open **What the other lens adds** for a short preview. Review and sign off on each case separately.
+
+## Manage saved cases
+
+Open **Cases** from the header. Search by title, context, or case ID, and filter by lens and review status. Select **Open case** to resume a case. To remove it from this device, select **Delete**, then **Confirm delete**.
+
+Select **Export bundle** before moving a case to another browser. Use **Import bundle (.json)** in the destination browser and review its evidence again. A newly imported case retains its history and starts with evidence unverified and sign-off cleared.
 
 ## Generate the analysis
 

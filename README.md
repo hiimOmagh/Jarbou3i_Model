@@ -1,6 +1,6 @@
 # Jarbou3i Model — Strategic & Biopolitics Workbench
 
-Version `0.1.0` is a local-first browser workbench for breaking down complex topics with your own AI assistant and visibly separating AI claims from verified evidence. It writes a focused prompt, imports messy or truncated replies locally, and keeps verified publication gated until sources are checked by a human.
+Version `0.2.0` is a local-first browser workbench for breaking down complex topics with your own AI assistant and visibly separating AI claims from verified evidence. It writes a focused prompt, imports messy or truncated replies locally, and keeps verified publication gated until sources are checked by a human.
 
 - **Strategic** (`strategic-analysis-v1@1.1.0`): Interests → Actors → Tools → Narrative → Results → Feedback.
 - **Biopolitics** (`biopolitical-training-map-v2@2.1.0`): an evidence-calibrated 9-station protocol tracing how institutions, classifications, and infrastructures govern human functions and distribute costs.
@@ -58,7 +58,8 @@ Après l’import, vérifiez de nouveau les liens des sources et validez l’ana
   and full record inspection, with relationship and evidence intelligence, a
   Connections view, and a deterministic evidence review queue. See
   [Results and evidence](docs/features/results-and-evidence.md).
-- **Local workspace.** Reload to reopen the last analysis with its evidence review and notes. Workspace bundles carry the saved analysis and its existing revision and ledger history between browsers.
+- **Saved cases.** Open **Cases** to search and filter analyses saved on this device. Reopen or delete a case, or export and import individual case bundles. Bundles carry the analysis, notes, and revision history between browsers.
+- **Paired lenses.** Choose **Run other lens** in Explore to start from the same topic and context. After importing the second analysis, switch between Strategic and Biopolitics and preview what the other lens adds. Each case keeps its own review status.
 - **Exports.** Download a readable HTML report, the original canonical JSON for schema-valid imports, or v11 Workbench JSON for compact analyses. See the [export contract](docs/export-contract.md).
 
 Start with the [usage guide](docs/usage-guide.md) or the
@@ -76,7 +77,7 @@ Start with the [usage guide](docs/usage-guide.md) or the
    publication.
 7. Review the full analytical record.
 8. Export the HTML report and JSON.
-9. In **Export**, select **Download workspace bundle** to back up your saved analysis, evidence details, and notes. To restore it, paste the bundle JSON into **Ask** and select **Import**. Evidence verification and sign-off reset on import.
+9. In **Cases**, select **Export bundle** to back up the analysis, evidence details, and notes. Restore it with **Import bundle (.json)**, then review the evidence and sign off on the destination device.
 
 The analysis language stored in imported JSON controls report language and direction. The interface language has its own setting.
 
