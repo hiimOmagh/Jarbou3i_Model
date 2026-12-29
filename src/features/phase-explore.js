@@ -5,6 +5,45 @@ import { escapeHtml, safeLayerColor } from "../core/mvp-export.js";
 import { ICONS } from "./topic-starters.js";
 import { renderConnectionsSvg } from "./svg-connections.js";
 
+export function renderLensInterchange({ analysis, humanApproved, partner, confirm }, { t, tt, loc }) {
+  const lensName = (lens) => t(lens === "strategic" ? "lensStrategic" : "lensBio");
+  const otherLens = lensName(analysis.analysis_lens === "strategic" ? "biopolitical" : "strategic");
+  const confirmation = confirm ? `
+    <div class="j-note" data-tone="warn">
+      <p class="j-note-body" id="lensDiscardPrompt">${escapeHtml(t(confirm === "run" ? "lensDiscardAsk" : "casesDiscardDraft"))}</p>
+      <div class="j-btn-row">
+        <button class="j-btn" type="button" id="btnConfirmLens" aria-describedby="lensDiscardPrompt">${escapeHtml(t("lensDiscardContinue"))}</button>
+        <button class="j-btn" type="button" id="btnKeepLens">${escapeHtml(t("casesCancel"))}</button>
+      </div>
+    </div>` : "";
+  if (!partner) return `
+    <button class="j-btn" type="button" id="btnRunOtherLens">${escapeHtml(tt("runOtherLens", { lens: otherLens }))}</button>
+    ${confirmation}`;
+
+  const gateKeys = { approved: "casesApproved", eligible: "casesEligible", needs_check: "lensNeedsReview", conceptual: "casesConceptual" };
+  const active = { lens: analysis.analysis_lens, gate: computeGate(analysis, humanApproved) };
+  const radios = ["strategic", "biopolitical"].map((lens) => {
+    const checked = active.lens === lens;
+    const { gate } = checked ? active : partner;
+    return `<button type="button" role="radio" data-lens-option="${lens}" data-gate="${gate.mode}" aria-checked="${checked}" tabindex="${checked ? 0 : -1}">
+      <strong>${escapeHtml(lensName(lens))}</strong><span>${escapeHtml(t(gateKeys[gate.mode]))}</span>
+    </button>`;
+  }).join("");
+  const additions = [...new Set(partner.additions.map((value) => loc(value).trim()).filter(Boolean))].slice(0, 3);
+  return `
+    <div class="j-seg j-lens-seg" id="lensSeg" role="radiogroup" aria-label="${escapeHtml(t("lensInterchangeLabel"))}">${radios}</div>
+    ${confirmation}
+    <details class="j-disclosure j-partner-fold">
+      <summary>${escapeHtml(t("partnerFoldTitle"))}</summary>
+      <div class="j-partner-body">
+        <p class="j-sec-note">${escapeHtml(t(gateKeys[partner.gate.mode]))}</p>
+        ${additions.length ? `<ul>${additions.map((value) => `<li dir="auto">${escapeHtml(value)}</li>`).join("")}</ul>`
+          : `<p class="j-sec-note">${escapeHtml(t("partnerNoAdditions"))}</p>`}
+        <button class="j-btn" data-size="sm" type="button" id="btnFoldSwitchPartner">${escapeHtml(tt("switchToPartner", { lens: otherLens }))}</button>
+      </div>
+    </details>`;
+}
+
 export function renderBrokenReferences(gate, t) {
   if (!gate.broken.length) return "";
   return `<div class="j-note" data-tone="warn" role="status" id="brokenReferences">
@@ -277,6 +316,7 @@ export function renderPhaseExplore(state, { t, tt, loc }) {
       </div>
     </section>
 
+    <div class="j-lens-interchange" id="lensInterchange"></div>
     ${mapHtml}
 
     <section class="j-card">
