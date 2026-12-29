@@ -90,7 +90,7 @@ export default {
   partnerNoAdditions: "Ce dossier n’a aucun constat enregistré à afficher.",
   switchToPartner: "Passer à l’angle {lens}",
   lensHandoffReady: "Importez une réponse sur ce sujet pour lier les deux dossiers.",
-  lensHandoffPrompt: "Utilisez cette valeur exacte pour subject.title :",
+  lensHandoffRetryUnpaired: "Les dossiers n’ont pas pu être liés. Relancez l’importation pour enregistrer cette réponse dans un dossier distinct.",
   lensCancelHandoff: "Annuler l’analyse liée",
   lensDiscardAsk: "Lancer l’autre angle et abandonner vos modifications non enregistrées ?",
   lensDiscardContinue: "Abandonner et continuer",

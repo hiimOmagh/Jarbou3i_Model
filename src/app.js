@@ -319,10 +319,10 @@ function clearLensHandoff() {
   try { window.sessionStorage.removeItem(TAB_LENS_HANDOFF_KEY); } catch { /* Tab storage is unavailable. */ }
 }
 
-function beginLensHandoff() {
+function beginLensHandoff(savedTopic) {
   const { workspace, analysis } = activeWorkspace;
   const lens = analysis.analysis_lens === "strategic" ? "biopolitical" : "strategic";
-  const topic = loc(analysis.subject.title);
+  const topic = savedTopic ?? loc(analysis.subject.title);
   const context = loc(workspace.working_draft.canonical_payload.subject?.context) ||
     loc(analysis.subject.whoWantsWhat) || loc(analysis.subject.question);
   state.handoff = { id: workspace.workspace_id, topic, lens };
@@ -331,13 +331,29 @@ function beginLensHandoff() {
     answerText: "", topicError: false, importBanner: null,
   });
   savedAskInputs = askInputs();
-  try { window.sessionStorage.setItem(TAB_LENS_HANDOFF_KEY, state.handoff.id); } catch { /* Keep the handoff in memory. */ }
+  try { window.sessionStorage.setItem(TAB_LENS_HANDOFF_KEY, JSON.stringify(state.handoff)); } catch { /* Keep the handoff in memory. */ }
 }
 
-function cancelLensHandoff() {
-  activateSavedCase(activeWorkspace);
+async function cancelLensHandoff() {
+  const handoff = state.handoff;
+  if (!handoff || state.importing) return;
+  try {
+    const saved = await workspaces.restore(handoff.id, { fallback: false });
+    if (state.handoff !== handoff || state.importing) return;
+    if (!saved || saved.workspace.metadata.archived_at) {
+      await removeCaseSelection(handoff.id);
+      void savedCases.refresh();
+      showToast(t("lensPartnerUnavailable"), "warn");
+      $("inpTopic")?.focus();
+      return;
+    }
+    activateSavedCase(saved);
+  } catch {
+    showToast(t("workspaceRestoreError"), "crit");
+    return;
+  }
   render();
-  $("btnRunOtherLens")?.focus();
+  focusLensInterchange();
 }
 
 function changeHandoffInputs() {
@@ -348,7 +364,10 @@ function changeHandoffInputs() {
   }
 }
 
-const topicKey = (value) => typeof value === "string" ? value.trim().replace(/\s+/gu, " ").toLowerCase() : "";
+const topicKey = (value) => typeof value === "string"
+  ? value.normalize("NFC").replace(/\u0640|(?=\p{Script_Extensions=Arabic})\p{M}/gu, "")
+    .trim().replace(/\s+/gu, " ").toLowerCase()
+  : "";
 
 function matchesLensHandoff(payload, analysis) {
   const { handoff } = state;
@@ -426,6 +445,13 @@ async function importAnalysis(data) {
     const refresh = savedCases.refresh();
     if (pairedFrom) await refresh;
   } catch (error) {
+    if (pairedFrom && ["PAIR_UNAVAILABLE", "WRITE_CONFLICT"].includes(error?.code)) {
+      clearLensHandoff();
+      state.importBanner = null;
+      await savedCases.refresh();
+      showToast(t("lensHandoffRetryUnpaired"), "warn");
+      return false;
+    }
     if (pairedFrom || error?.code === "STORAGE_OPEN_TIMEOUT") throw error;
     activateWorkspace({ analysis, approved: false, sourceAccess: state.sourceAccess });
     showToast(t("workspaceSaveError"), "crit");
@@ -459,6 +485,10 @@ function lensPartner(active) {
   });
 }
 
+function focusLensInterchange() {
+  ($("btnRunOtherLens") || $("lensSeg")?.querySelector('[aria-checked="true"]'))?.focus();
+}
+
 async function changeLensCase(action, trigger, discard = false) {
   const origin = activeWorkspace;
   if (!origin?.workspace || state.importing || switchingLens) return;
@@ -477,7 +507,7 @@ async function changeLensCase(action, trigger, discard = false) {
       const saved = await workspaces.restore(origin.workspace.workspace_id, { fallback: false });
       if (saved?.workspace.metadata.pairId) await savedCases.refresh();
       if (origin !== activeWorkspace || state.phase !== 2) return;
-      if (!saved) throw new Error("Missing case");
+      if (!saved || saved.workspace.metadata.archived_at) throw new Error("Unavailable case");
       activateSavedCase(saved);
       if (!lensPartner(saved)) beginLensHandoff();
       render();
@@ -491,6 +521,7 @@ async function changeLensCase(action, trigger, discard = false) {
         partner.analysis.analysis_lens === origin.analysis.analysis_lens) {
       pendingLensAction = null;
       await savedCases.refresh();
+      if (origin === activeWorkspace && state.phase === 2) focusLensInterchange();
       showToast(t("lensPartnerUnavailable"), "warn");
       return;
     }
@@ -545,7 +576,7 @@ function syncLensInterchange() {
     $("btnKeepLens").onclick = () => {
       pendingLensAction = null;
       syncLensInterchange();
-      ($("btnRunOtherLens") || $("lensSeg")?.querySelector('[aria-checked="true"]'))?.focus();
+      focusLensInterchange();
     };
   }
 }
@@ -611,10 +642,11 @@ function setUiLanguage(lang) {
 let restoreTimer;
 try {
   let id = PLATFORM.bootSettings.activeWorkspaceId;
-  let handoffId;
+  let handoff;
   try {
     id = window.sessionStorage.getItem(TAB_WORKSPACE_KEY) ?? id;
-    handoffId = window.sessionStorage.getItem(TAB_LENS_HANDOFF_KEY);
+    const stored = window.sessionStorage.getItem(TAB_LENS_HANDOFF_KEY);
+    handoff = stored?.startsWith("{") ? JSON.parse(stored) : { id: stored };
   } catch { /* Use the device setting. */ }
   const saved = id === "" ? null : await Promise.race([
     workspaces.restore(id, { fallback: !id }),
@@ -622,16 +654,17 @@ try {
       restoreTimer = setTimeout(() => reject(new Error("Workspace restore timed out.")), WORKSPACE_RESTORE_TIMEOUT_MS);
     }),
   ]);
-  if (saved) {
+  const resumeHandoff = saved && handoff?.id === saved.workspace.workspace_id;
+  if (saved && !(resumeHandoff && saved.workspace.metadata.archived_at)) {
     activateSavedCase(saved);
-    if (handoffId === saved.workspace.workspace_id && !saved.workspace.metadata.archived_at) {
+    if (resumeHandoff) {
       if (saved.workspace.metadata.pairId) await savedCases.refresh();
-      if (!lensPartner(saved)) beginLensHandoff();
+      if (!lensPartner(saved)) beginLensHandoff(typeof handoff.topic === "string" ? handoff.topic : undefined);
     }
   } else if (id) {
     forgetWorkspaceId(id);
     clearWorkspaceSelection();
-    showToast(t("casesNoLongerSaved"), "warn");
+    showToast(t(resumeHandoff ? "lensPartnerUnavailable" : "casesNoLongerSaved"), "warn");
   }
 } catch {
   showToast(t("workspaceRestoreError"), "crit");

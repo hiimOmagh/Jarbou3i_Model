@@ -5,6 +5,27 @@ import { BIOPOLITICAL_FINDING, CONTEXT, STRATEGIC_FINDING, TOPIC, lensFixture } 
 const phase = (page, step) => page.locator(`#phaseNav [data-phase="${step}"]`);
 const radio = (page, lens) => page.locator(`#lensSeg [data-lens-option="${lens}"]`);
 
+async function changeStoredCase(page, action, lens) {
+  await page.evaluate(async ({ action, lens }) => {
+    const { createIndexedDbWorkspaceBackend, createWorkspaceRepository } = await import("./src/core/workspace-storage.js");
+    const repository = createWorkspaceRepository({ backend: createIndexedDbWorkspaceBackend() });
+    try {
+      const { workspace_id: id, repository_revision: revision } = (await repository.list())
+        .find((entry) => entry.analysis_identity.lens_id === lens);
+      if (action === "delete") {
+        await repository.remove(id, { expectedRevision: revision });
+      } else {
+        const workspace = await repository.get(id);
+        workspace.metadata.archived_at = new Date().toISOString();
+        workspace.repository_revision += 1;
+        await repository.replace(workspace, { expectedRevision: revision });
+      }
+    } finally {
+      repository.close();
+    }
+  }, { action, lens });
+}
+
 async function importAnswer(page, answer) {
   await page.locator("#inpAnswer").fill(JSON.stringify(answer));
   await page.locator("#btnRunImport").click();
@@ -162,4 +183,121 @@ test("abandoning a handoff or importing an unrelated answer leaves cases unpaire
   await importAnswer(page, { ...lensFixture(), subject: { title: "A different case" } });
   await expect(page.locator("#btnCases")).toHaveAttribute("data-case-count", "3");
   await expect(page.locator("#lensSeg")).toHaveCount(0);
+});
+
+for (const errorCode of ["PAIR_UNAVAILABLE", "WRITE_CONFLICT"]) {
+  test(`${errorCode} keeps the pasted answer available for an unpaired retry`, async ({ page }) => {
+    await page.locator("#btnRunOtherLens").click();
+    if (errorCode === "PAIR_UNAVAILABLE") {
+      await changeStoredCase(page, "delete", "strategic");
+    } else {
+      await page.evaluate(() => {
+        const originId = sessionStorage.getItem("jarbou3i-tab-workspace");
+        const get = IDBObjectStore.prototype.get;
+        IDBObjectStore.prototype.get = function (id) {
+          const request = get.call(this, id);
+          if (this.name === "workspaces" && this.transaction.mode === "readwrite" && id === originId) {
+            // Present a newer origin revision at the atomic write check.
+            request.addEventListener("success", () => { request.result.repository_revision += 1; });
+            IDBObjectStore.prototype.get = get;
+          }
+          return request;
+        };
+      });
+    }
+    const pasted = JSON.stringify(lensFixture("biopolitical"));
+    await page.locator("#inpAnswer").fill(pasted);
+    await page.locator("#btnRunImport").click();
+    await expect(page.locator("#toast")).toContainText("Import again to save this answer as a separate case.");
+    await expect(page.locator("#lensHandoffNote")).toHaveCount(0);
+    await expect(page.locator("#inpAnswer")).toHaveValue(pasted);
+    const currentCount = errorCode === "PAIR_UNAVAILABLE" ? 0 : 1;
+    await expect(page.locator("#btnCases")).toHaveAttribute("data-case-count", String(currentCount));
+    await page.locator("#btnRunImport").click();
+    await expect(phase(page, 2)).toHaveAttribute("aria-current", "step");
+    await expect(page.locator("#btnCases")).toHaveAttribute("data-case-count", String(currentCount + 1));
+    await expect(page.locator("#lensSeg")).toHaveCount(0);
+  });
+}
+
+for (const action of ["delete", "archive"]) {
+  test(`cancel keeps Ask open after origin ${action === "delete" ? "deletion" : "archiving"}`, async ({ page }) => {
+    await page.locator("#btnRunOtherLens").click();
+    await changeStoredCase(page, action, "strategic");
+    await page.locator("#btnCancelLensHandoff").click();
+    await expect(phase(page, 1)).toHaveAttribute("aria-current", "step");
+    await expect(page.locator("#lensHandoffNote")).toHaveCount(0);
+    await expect(page.locator("#inpTopic")).toBeFocused();
+    await expect(page.locator("#btnCases")).toHaveAttribute("data-case-count", "0");
+  });
+}
+
+test("run refuses to start a handoff from an archived origin", async ({ page }) => {
+  await changeStoredCase(page, "archive", "strategic");
+  await page.locator("#btnRunOtherLens").click();
+  await expect(page.locator("#toast")).toHaveAttribute("data-tone", "crit");
+  await expect(phase(page, 2)).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#lensHandoffNote")).toHaveCount(0);
+});
+
+test("reload does not reopen an archived handoff origin", async ({ page }) => {
+  await page.locator("#btnRunOtherLens").click();
+  await expect(page.locator("#lensHandoffNote")).toBeVisible();
+  await changeStoredCase(page, "archive", "strategic");
+  await page.reload();
+  await expect(page.locator("#toast")).toHaveAttribute("data-tone", "warn");
+  await expect(phase(page, 1)).toHaveAttribute("aria-current", "step");
+  await expect(phase(page, 1)).toHaveAttribute("data-done", "false");
+  await expect(page.locator("#lensHandoffNote")).toHaveCount(0);
+});
+
+test("a stale partner refresh focuses the replacement action", async ({ page }) => {
+  await page.locator("#btnRunOtherLens").click();
+  await importAnswer(page, lensFixture("biopolitical"));
+  await expect(radio(page, "strategic")).toBeVisible();
+  await changeStoredCase(page, "delete", "strategic");
+  await radio(page, "strategic").click();
+  await expect(page.locator("#btnRunOtherLens")).toBeFocused();
+  await expect(page.locator("#lensSeg")).toHaveCount(0);
+});
+
+test("topic matching ignores Unicode composition, Arabic tashkeel and tatweel", async ({ page }) => {
+  const origin = lensFixture();
+  origin.subject.title = "النقل Café";
+  await phase(page, 1).click();
+  await importAnswer(page, origin);
+  await page.locator("#btnRunOtherLens").click();
+  const equivalent = "النَّـقْل Cafe\u0301";
+  await page.locator("#inpTopic").fill(equivalent);
+  await expect(page.locator("#lensHandoffNote")).toBeVisible();
+  const partner = lensFixture("biopolitical");
+  partner.subject.title = equivalent;
+  await importAnswer(page, partner);
+  await expect(radio(page, "biopolitical")).toHaveAttribute("aria-checked", "true");
+});
+
+test("a copied topic survives a UI-language change and reload", async ({ page }) => {
+  const origin = lensFixture();
+  origin.subject.title = { en: TOPIC, fr: "Accès aux transports publics" };
+  await phase(page, 1).click();
+  await importAnswer(page, origin);
+  await page.locator("#btnRunOtherLens").click();
+  await expect(page.locator("#inpTopic")).toHaveValue(TOPIC);
+  await page.locator("#langFr").click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("#inpTopic")).toHaveValue(TOPIC);
+  await importAnswer(page, lensFixture("biopolitical"));
+  await expect(radio(page, "biopolitical")).toHaveAttribute("aria-checked", "true");
+});
+
+test("the handoff prompt is English and the Arabic note uses case terminology", async ({ page }) => {
+  await page.locator("#btnRunOtherLens").click();
+  await page.locator("#langAr").click();
+  const promptLine = `Use this exact value for subject.title: "${TOPIC}"`;
+  await expect(page.locator("#promptOut")).toContainText(promptLine);
+  await expect(page.locator("#lensHandoffNote")).toContainText("لربط القضيتين");
+  await page.locator("#langFr").click();
+  await expect(page.locator("#promptOut")).toContainText(promptLine);
+  await expect(page.locator("#lensHandoffNote")).toContainText("lier les deux dossiers");
 });

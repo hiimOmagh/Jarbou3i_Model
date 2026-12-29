@@ -90,7 +90,7 @@ export default {
   partnerNoAdditions: "This case has no saved findings to preview.",
   switchToPartner: "Switch to {lens}",
   lensHandoffReady: "Import an answer for this topic to link the two cases.",
-  lensHandoffPrompt: "Use this exact value for subject.title:",
+  lensHandoffRetryUnpaired: "The cases could not be linked. Import again to save this answer as a separate case.",
   lensCancelHandoff: "Cancel paired analysis",
   lensDiscardAsk: "Start the other lens and discard your unsaved work?",
   lensDiscardContinue: "Discard and continue",

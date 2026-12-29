@@ -6,7 +6,7 @@ import { escapeHtml } from "../core/mvp-export.js";
 import { WorkspaceStorageError } from "../core/workspace-storage.js";
 import { ICONS, TOPIC_STARTERS } from "./topic-starters.js";
 
-function askPrompt(state, t) {
+function askPrompt(state) {
   const prompt = buildGeneratedPrompt({
     topic: state.topic,
     context: state.context,
@@ -17,11 +17,11 @@ function askPrompt(state, t) {
     suppliedSources: state.suppliedSources,
     layerMeta: LAYER_META,
   });
-  return state.handoff ? `${prompt}\n\n${t("lensHandoffPrompt")} ${JSON.stringify(state.handoff.topic)}` : prompt;
+  return state.handoff ? `${prompt}\n\nUse this exact value for subject.title: ${JSON.stringify(state.handoff.topic)}` : prompt;
 }
 
 export function renderPhaseAsk(state, { t, tt, loc, casesLabel, caseCount }) {
-  const promptText = askPrompt(state, t);
+  const promptText = askPrompt(state);
 
   const b = state.importBanner;
   const bannerHtml = b
@@ -218,7 +218,7 @@ export function bindPhaseAskEvents(state, {
 
   const refreshPrompt = () => {
     const out = $("promptOut");
-    if (out) out.textContent = askPrompt(state, t);
+    if (out) out.textContent = askPrompt(state);
   };
 
   const inpT = $("inpTopic");
@@ -310,15 +310,14 @@ export function bindPhaseAskEvents(state, {
           return;
         }
         if (!res.ok) throw new Error(res.error);
-        await importAnalysis(res.data);
+        if (await importAnalysis(res.data) === false) return;
         state.importBanner = res.repairs
           ? { kind: "ok", title: t("savedToast"), msg: tt("importRecovered", { n: res.repairs }) }
           : null;
       } catch (error) {
         if (error instanceof WorkspaceStorageError && error.code !== "WORKSPACE_EXISTS") {
           state.importBanner = null;
-          showToast(t(error.code === "PAIR_UNAVAILABLE" ? "lensPartnerUnavailable" :
-            error.code === "WRITE_CONFLICT" ? "workspaceChangedInAnotherTab" : "workspaceSaveError"), "crit");
+          showToast(t("workspaceSaveError"), "crit");
           return;
         }
         state.importBanner = { kind: "error", title: t("importErrTitle"), msg: t(
